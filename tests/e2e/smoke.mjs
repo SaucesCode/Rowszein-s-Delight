@@ -83,10 +83,10 @@ const FIXTURES = {
 };
 
 function startPreview() {
-  const npmCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  return spawn(npmCmd, ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+  const viteBin = path.join(FRONTEND, 'node_modules', '.bin', process.platform === 'win32' ? 'vite.cmd' : 'vite');
+  return spawn(viteBin, ['preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
     cwd: FRONTEND,
-    stdio: 'pipe',
+    stdio: 'ignore',
   });
 }
 
@@ -343,11 +343,14 @@ async function run() {
     console.log(JSON.stringify({ browser_tests: true, axe_checked: true, failures: 0 }));
   } finally {
     if (browser) await browser.close();
-    server.kill();
+    server.kill('SIGTERM');
+    server.unref();
   }
 }
 
-run().catch(error => {
-  console.error(error);
-  process.exit(1);
-});
+run()
+  .then(() => process.exit(0))
+  .catch(error => {
+    console.error(error);
+    process.exit(1);
+  });
