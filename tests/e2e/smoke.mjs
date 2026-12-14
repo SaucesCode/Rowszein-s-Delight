@@ -250,6 +250,7 @@ async function installApiMocks(page, state) {
       });
     }
 
+    console.error(`Unmocked API request: ${method} ${pathname}`);
     return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ success: false, error: 'Not mocked' }) });
   });
 }
@@ -282,34 +283,35 @@ async function run() {
       // 2. Meet-up checkout flow with locked +63 phone, calendar + time chips (run full checkout on desktop)
       if (viewport.name === 'desktop') {
         await page.locator('#case button', { hasText: 'Strawberry Sprinkle' }).first().click();
-        await page.getByRole('button', { name: /Your order/i }).click();
-        await page.getByRole('button', { name: /Continue to order details/i }).click();
+        await page.locator('.shop-box-button').click();
+        const dialog = page.locator('dialog.box-sheet');
+        await dialog.getByRole('button', { name: /Continue to order details/i }).click();
 
-        await page.getByLabel('Your name').fill('Ana Cruz');
-        const phoneInput = page.getByLabel('Mobile number');
+        await dialog.getByLabel('Your name').fill('Ana Cruz');
+        const phoneInput = dialog.getByLabel('Mobile number');
         await phoneInput.fill('0917123456789');
         assert.equal(await phoneInput.inputValue(), '917 123 4567');
 
-        await page.getByRole('radio', { name: 'Meet-up' }).check();
+        await dialog.getByRole('radio', { name: 'Meet-up' }).check();
         // Single meet-up place auto-selects.
-        assert.equal(await page.getByRole('radio', { name: /SM City Lucena/i }).isChecked(), true);
+        assert.equal(await dialog.getByRole('radio', { name: /SM City Lucena/i }).isChecked(), true);
 
         // Pick first enabled day in the custom CheckoutCalendar.
-        const firstDay = page.locator('.checkout-calendar-day:not([disabled])').first();
+        const firstDay = dialog.locator('.checkout-calendar-day:not([disabled])').first();
         await firstDay.waitFor();
         await firstDay.click();
 
         // Pick first time-slot chip.
-        const firstSlot = page.locator('.checkout-time-chip').first();
+        const firstSlot = dialog.locator('.checkout-time-chip').first();
         await firstSlot.waitFor();
         await firstSlot.click();
 
-        await page.getByRole('radio', { name: 'GCash' }).check();
+        await dialog.getByRole('radio', { name: 'GCash' }).check();
         await runAxe(page, 'checkout-meetup-desktop');
-        await page.getByRole('button', { name: 'Send order' }).click();
+        await dialog.getByRole('button', { name: 'Send order' }).click();
 
-        await page.getByText('RD-261214-TEST').waitFor();
-        await page.getByRole('button', { name: /Copy tracking link/i }).waitFor();
+        await dialog.getByText('RD-261214-TEST').waitFor();
+        await dialog.getByRole('button', { name: /Copy tracking link/i }).waitFor();
         assert.equal(state.lastOrderPayload?.fulfilment, 'meetup');
         assert.equal(state.lastOrderPayload?.phone, '+639171234567');
         assert.equal(state.lastOrderPayload?.town, null);
