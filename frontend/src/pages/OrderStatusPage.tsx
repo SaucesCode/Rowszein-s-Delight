@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { MessageCircle } from "lucide-react";
+import { Check, Copy, MessageCircle, Wallet } from "lucide-react";
 import { useOrderStatus } from "@/hooks/useOrders";
 import { useShopSettings } from "@/hooks/useShopSettings";
 import { shopContact } from "@/lib/shopSettings";
@@ -57,9 +58,20 @@ export default function OrderStatusPage() {
 }
 
 function OrderDetails({ order, messengerUrl }: { order: PublicOrder; messengerUrl: string }) {
+  const [copied, setCopied] = useState(false);
   const text = STATUS_TEXT[order.status];
   const isMeetup = order.fulfilment === "meetup";
   const statusLine = order.status === "confirmed" && isMeetup ? "Your order is confirmed. See you at the meet-up." : text.line;
+  const instructions = order.status === "confirmed" ? (order.payment_instructions ?? "").trim() : "";
+
+  const copyInstructions = () => {
+    if (!instructions || !navigator.clipboard) return;
+    navigator.clipboard.writeText(instructions).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    }, () => {});
+  };
+
   return (
     <>
       <div className="order-status-head">
@@ -71,6 +83,20 @@ function OrderDetails({ order, messengerUrl }: { order: PublicOrder; messengerUr
       {order.owner_message && <p className="order-status-message">{order.owner_message}</p>}
       <p><strong>{order.fulfilment_line}</strong></p>
       {isMeetup && order.meetup_place_note && <p className="field-hint">{order.meetup_place_note}</p>}
+      {instructions && (
+        <section className="order-payment-box" aria-label="How to pay">
+          <div className="order-payment-head">
+            <h2 className="order-payment-title">
+              <Wallet size={18} aria-hidden="true" /> How to pay
+            </h2>
+            <button type="button" className="btn-ghost order-payment-copy" onClick={copyInstructions}>
+              {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+              {copied ? "Copied" : "Copy details"}
+            </button>
+          </div>
+          <p className="order-payment-text">{instructions}</p>
+        </section>
+      )}
       <ul className="order-status-lines" aria-label="What you ordered">
         {order.boxes.map((box, index) => (
           <li key={`box-${index}`}>

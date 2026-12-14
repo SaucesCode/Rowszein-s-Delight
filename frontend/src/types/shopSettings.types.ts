@@ -67,6 +67,8 @@ export interface ManagedTown {
 export interface ManagedShopSettings extends SettingsBase {
   /** Private: where new-order emails go. Never in the public settings. */
   order_email: string;
+  /** Shown on /order/<token> only after the owner confirms an order. */
+  payment_instructions: string;
   show_hours: boolean;
   revision: number;
   updated_at: string;

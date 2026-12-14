@@ -1,6 +1,6 @@
 import api from "./api";
 import type { orderPayload } from "@/lib/orderCheckout";
-import type { OrderFilter, OwnerOrder, OwnerOrderList, PlacedOrder, PublicOrder } from "@/types/order.types";
+import type { OrderFilter, OrderPrepSheet, OwnerOrder, OwnerOrderList, PlacedOrder, PublicOrder } from "@/types/order.types";
 
 export type PlaceOrderPayload = ReturnType<typeof orderPayload>;
 
@@ -54,8 +54,17 @@ export const orderService = {
   status: async (token: string, signal?: AbortSignal): Promise<PublicOrder> =>
     (await publicRequest<PublicOrder>(`/api/orders/status/${encodeURIComponent(token)}/`, { signal })).data,
 
-  list: async (params: { status: OrderFilter; page: number }): Promise<OwnerOrderList> =>
-    (await api.get("/orders/manage/", { params: { status: params.status === "all" ? "" : params.status, page: params.page } })).data.data,
+  list: async (params: { status: OrderFilter; page: number; q?: string; delivery_date?: string }): Promise<OwnerOrderList> =>
+    (await api.get("/orders/manage/", {
+      params: {
+        status: params.status === "all" ? "" : params.status,
+        page: params.page,
+        ...(params.q ? { q: params.q } : {}),
+        ...(params.delivery_date ? { delivery_date: params.delivery_date } : {}),
+      },
+    })).data.data,
+  prep: async (date: string): Promise<OrderPrepSheet> =>
+    (await api.get("/orders/manage/prep/", { params: { date } })).data.data,
   get: async (id: number): Promise<OwnerOrder> => (await api.get(`/orders/manage/${id}/`)).data.data,
   confirm: async (id: number): Promise<OwnerOrder> => (await api.post(`/orders/manage/${id}/confirm/`, {})).data.data,
   decline: async (id: number, message: string): Promise<OwnerOrder> =>

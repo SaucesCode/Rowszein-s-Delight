@@ -220,6 +220,24 @@ function ShopSettingsForm({ settings }: { settings: ManagedShopSettings }) {
             </fieldset>
             <FieldMessage fields={fields} name="payment_methods" />
           </div>
+          <div className="settings-card">
+            <Row
+              label="Payment instructions"
+              htmlFor={fields.fid("payment_instructions")}
+              error={errors.payment_instructions}
+              hint={`Shown on the customer's tracking page only after you confirm their order (e.g. GCash, Maya, or bank account details). ${draft.payment_instructions.length}/600`}
+            >
+              <textarea
+                className="field-input"
+                rows={3}
+                maxLength={600}
+                placeholder="GCash: 0917 123 4567 (Rose D.) — please send your receipt on Messenger once paid."
+                value={draft.payment_instructions}
+                onChange={event => set("payment_instructions", event.target.value)}
+                {...invalidProps(fields, "payment_instructions")}
+              />
+            </Row>
+          </div>
         </section>
 
         <section className="settings-group" aria-labelledby={fields.fid("contact-title")}>

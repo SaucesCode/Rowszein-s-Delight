@@ -299,6 +299,27 @@
 .order-status-lines li:last-child { border-bottom: 0; }
 .order-status-lines small { display: block; color: var(--color-ink-muted); }
 .order-status-message { padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); background: var(--color-tint); }
+.order-payment-box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-canvas);
+}
+.order-payment-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.order-payment-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.order-payment-copy { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 36px; padding: 0 var(--space-2); font-size: var(--text-caption); }
+.order-payment-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--color-ink); }
 .order-status-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 
 .status-pill {

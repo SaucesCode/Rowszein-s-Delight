@@ -1,5 +1,8 @@
+from datetime import date
+
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -15,6 +18,7 @@ from . import delivery
 from .emails import email_problem, retry_due_emails_soon
 from .limits import TOO_MANY, TOO_MANY_REQUESTS, OrderGate
 from .models import OnlineOrder
+from .prep import prep_sheet
 from .pricing import OrderRefused
 from .owner import confirm_order, decline_order, status_link_expired
 from .serializers import DeclineInput, PlaceOrderInput, owner_document, owner_row, placed_document, status_document
@@ -116,7 +120,7 @@ def _owner_order(pk):
 
 
 class OwnerOrderListView(APIView):
-    """The owner's Orders list. Opening it also schedules retries for due emails."""
+    """The owner's Orders list. Supports status, search (`q`), and `delivery_date` filters."""
     permission_classes = [BusinessPermission]
     business_actions = _manage_actions('GET')
 
@@ -126,6 +130,15 @@ class OwnerOrderListView(APIView):
         wanted = request.query_params.get('status', '')
         if wanted in LIST_FILTERS:
             orders = orders.filter(status=wanted)
+        query = (request.query_params.get('q') or '').strip()[:80]
+        if query:
+            orders = orders.filter(Q(number__icontains=query) | Q(customer_name__icontains=query))
+        raw_date = (request.query_params.get('delivery_date') or '').strip()
+        if raw_date:
+            try:
+                orders = orders.filter(delivery_date=date.fromisoformat(raw_date))
+            except ValueError:
+                return _refused({'delivery_date': ['Use YYYY-MM-DD for delivery_date.']})
         page = Paginator(orders, PAGE_SIZE).get_page(request.query_params.get('page'))
         problem = email_problem()
         return _ok({
@@ -137,6 +150,23 @@ class OwnerOrderListView(APIView):
             'email_problem': bool(problem),
             'email_problem_text': problem,
         })
+
+
+class OwnerOrderPrepView(APIView):
+    """Daily baking and packing prep sheet for a single delivery/meet-up day."""
+    permission_classes = [BusinessPermission]
+    business_actions = _manage_actions('GET')
+
+    def get(self, request):
+        raw_date = (request.query_params.get('date') or '').strip()
+        if raw_date:
+            try:
+                target = date.fromisoformat(raw_date)
+            except ValueError:
+                return _refused({'date': ['Use YYYY-MM-DD for date.']})
+        else:
+            target = delivery.local_date()
+        return _ok(prep_sheet(target))
 
 
 class OwnerOrderDetailView(APIView):

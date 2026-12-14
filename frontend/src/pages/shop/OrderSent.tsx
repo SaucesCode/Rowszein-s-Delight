@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Download } from "lucide-react";
+import { CheckCircle2, Copy, Download, MessageCircle } from "lucide-react";
 import { formatPeso } from "@/pages/dashboard/report-format";
 import type { PlacedOrder } from "@/types/order.types";
 
@@ -11,13 +11,26 @@ interface OrderSentProps {
   savingCard: boolean;
   cardNote: string | null;
   onSaveCard: () => void;
+  onCopyLink: () => void;
+  onMessageOrder: () => void;
   onDone: () => void;
   /** Shown when this is an earlier order a retry tried to change; the picture is then not offered. */
   notice?: string;
 }
 
 /** What the customer sees right after sending: their real order number and where to check on it. */
-export default function OrderSent({ order, phone, headingRef, savingCard, cardNote, onSaveCard, onDone, notice }: OrderSentProps) {
+export default function OrderSent({
+  order,
+  phone,
+  headingRef,
+  savingCard,
+  cardNote,
+  onSaveCard,
+  onCopyLink,
+  onMessageOrder,
+  onDone,
+  notice,
+}: OrderSentProps) {
   return (
     <div className="order-sent">
       <CheckCircle2 className="order-sent-icon" size={40} aria-hidden="true" />
@@ -37,9 +50,17 @@ export default function OrderSent({ order, phone, headingRef, savingCard, cardNo
         {!notice && (
           <button type="button" className="btn-secondary" onClick={onSaveCard} disabled={savingCard} aria-busy={savingCard}>
             <Download size={18} aria-hidden="true" />
-            {savingCard ? "Saving…" : "Save a picture of it"}
+            {savingCard ? "Saving…" : "Save a picture"}
           </button>
         )}
+        <button type="button" className="btn-secondary" onClick={onCopyLink}>
+          <Copy size={18} aria-hidden="true" />
+          Copy tracking link
+        </button>
+        <button type="button" className="btn-secondary" onClick={onMessageOrder}>
+          <MessageCircle size={18} aria-hidden="true" />
+          Send # on Messenger
+        </button>
       </div>
       <p className="box-sheet-help" role="status">{cardNote ?? "Keep the link to check whether we've confirmed it."}</p>
       <button type="button" className="link-button" onClick={onDone}>Back to the shop</button>

@@ -22,6 +22,8 @@ class ShopSettings(models.Model):
     order_cutoff = models.TimeField(null=True, blank=True)
     show_hours = models.BooleanField(default=False)
     payment_methods = models.JSONField(default=list, blank=True)
+    # Shown to a customer on /order/<token> only after the owner confirms their order.
+    payment_instructions = models.TextField(max_length=600, blank=True, default='')
     revision = models.PositiveIntegerField(default=1)
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,

@@ -185,6 +185,53 @@ class ListAndDetailTests(OwnerFixture, TestCase):
         self.assertIsNone(data['sale'])
         self.assertEqual(self.owner.get(f'{MANAGE}999999/').status_code, 404)
 
+    def test_payment_instructions_only_appear_after_confirmation(self):
+        ShopSettings.objects.filter(pk=1).update(payment_instructions='GCash 0917 000 0000 (Rose)')
+        order = self.placed()
+        waiting = self.client.get(f'/api/orders/status/{order.token}/').json()['data']
+        self.assertEqual(waiting['payment_instructions'], '')
+        self.assertEqual(self.confirm(order).status_code, 200)
+        confirmed = self.client.get(f'/api/orders/status/{order.token}/').json()['data']
+        self.assertEqual(confirmed['payment_instructions'], 'GCash 0917 000 0000 (Rose)')
+
+    def test_list_filters_by_search_and_delivery_date(self):
+        first = self.placed(customer_name='Maria Santos', delivery_date='2026-11-18')
+        second = self.placed(customer_name='Juan Reyes', delivery_date='2026-11-20')
+        by_name = self.owner.get(MANAGE, {'q': 'maria'}).json()['data']['results']
+        self.assertEqual([row['id'] for row in by_name], [first.pk])
+        by_number = self.owner.get(MANAGE, {'q': second.number}).json()['data']['results']
+        self.assertEqual([row['id'] for row in by_number], [second.pk])
+        by_date = self.owner.get(MANAGE, {'delivery_date': '2026-11-20'}).json()['data']['results']
+        self.assertEqual([row['id'] for row in by_date], [second.pk])
+        self.assertEqual(self.owner.get(MANAGE, {'delivery_date': 'bad-date'}).status_code, 400)
+
+    def test_prep_sheet_aggregates_confirmed_donuts_partner_items_and_boxes(self):
+        confirmed_order = self.placed(
+            customer_name='Ana Cruz',
+            delivery_date='2026-11-18',
+            items=[{'product': self.glazed.id, 'quantity': 2}, {'product': self.muffin.id, 'quantity': 3}],
+            boxes=[{'box_size': self.box6.id, 'contents': [{'product': self.glazed.id, 'quantity': 3},
+                                                           {'product': self.ube.id, 'quantity': 3}]}],
+        )
+        waiting_order = self.placed(customer_name='Pending Buyer', delivery_date='2026-11-18')
+        self.assertEqual(self.confirm(confirmed_order).status_code, 200)
+        response = self.owner.get(f'{MANAGE}prep/', {'date': '2026-11-18'})
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()['data']
+        self.assertEqual(data['date'], '2026-11-18')
+        self.assertEqual((data['confirmed_count'], data['waiting_count'], data['delivery_count'], data['meetup_count']), (1, 1, 1, 0))
+        donuts_by_name = {row['name']: row for row in data['donuts']}
+        self.assertEqual(donuts_by_name['Glazed Original']['total_quantity'], 5)
+        self.assertEqual(donuts_by_name['Glazed Original']['singles'], 2)
+        self.assertEqual(donuts_by_name['Glazed Original']['in_boxes'], 3)
+        self.assertEqual(donuts_by_name['Ube Cream']['total_quantity'], 3)
+        self.assertEqual(len(data['partner_items']), 1)
+        self.assertEqual(data['partner_items'][0]['total_quantity'], 3)
+        self.assertEqual(data['boxes'], [{'name': 'Box of 6', 'size': 6, 'count': 1}])
+        self.assertEqual([o['id'] for o in data['orders']], [confirmed_order.pk])
+        self.assertNotIn(waiting_order.pk, [o['id'] for o in data['orders']])
+        self.assertEqual(self.owner.get(f'{MANAGE}prep/', {'date': 'nope'}).status_code, 400)
+
 
 class ContactCleanupTests(OwnerFixture, TestCase):
     def test_old_contacts_are_cleared(self):

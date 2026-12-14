@@ -49,6 +49,7 @@ const draftDay = (day: DeliveryDay): DraftDay => ({ ...day, opens: day.opens ?? 
 export function toDraft(doc: ManagedShopSettings): Draft {
   return {
     ...doc,
+    payment_instructions: doc.payment_instructions ?? "",
     order_cutoff: doc.order_cutoff ?? "",
     hours: doc.hours.map(draftDay),
     meetup_places: doc.meetup_places.map(place => ({ ...place, key: rowKey(), hours: place.hours.map(draftDay) })),
@@ -83,6 +84,7 @@ export function toPayload(draft: Draft): ShopSettingsPayload {
     facebook_url: draft.facebook_url.trim(),
     email: draft.email.trim(),
     order_email: draft.order_email.trim(),
+    payment_instructions: draft.payment_instructions.trim(),
     phone: draft.phone.trim(),
     notice: draft.notice.trim(),
     pause_message: draft.pause_message.trim(),

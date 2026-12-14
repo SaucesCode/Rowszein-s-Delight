@@ -112,3 +112,83 @@
 
 .orders-detail-title:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: var(--radius-control); }
 .orders-detail-title:focus:not(:focus-visible) { outline: none; }
+
+/* Header mode switch, search & date filters. */
+.orders-head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.orders-controls { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+.orders-controls .orders-filters { margin-bottom: 0; }
+.orders-search-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.orders-search-field { flex: 1 1 14rem; min-width: 0; }
+.orders-date-filter { flex: 0 1 11rem; }
+.orders-clear-btn { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; }
+
+/* Daily baking & packing prep sheet. */
+.prep-sheet { display: grid; gap: var(--space-4); }
+.prep-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.prep-toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.prep-date-input { min-width: 10.5rem; }
+.prep-print-btn { display: inline-flex; align-items: center; gap: var(--space-2); }
+.prep-day-heading { margin: 0; font-family: var(--font-display); font-size: var(--text-heading); font-weight: 500; }
+
+.prep-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.prep-stat {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+.prep-stat-label { font-size: var(--text-caption); color: var(--color-ink-muted); }
+.prep-stat-value { font-size: var(--text-heading); font-weight: 600; color: var(--color-ink); }
+
+.prep-grid { display: grid; gap: var(--space-4); }
+@media (min-width: 900px) {
+  .prep-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); align-items: start; }
+  .prep-orders-card { grid-column: 1 / -1; }
+}
+.prep-side-stack { display: grid; gap: var(--space-4); }
+
+.prep-table { width: 100%; border-collapse: collapse; }
+.prep-table th,
+.prep-table td { padding: var(--space-2) 0; border-bottom: 1px dotted var(--color-line); text-align: left; }
+.prep-table th { font-size: var(--text-caption); font-weight: 600; color: var(--color-ink-muted); }
+.prep-table th.num,
+.prep-table td.num { text-align: right; }
+.prep-table tbody tr:last-child td { border-bottom: 0; }
+
+.prep-simple-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.prep-simple-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px dotted var(--color-line);
+}
+.prep-simple-list li:last-child { border-bottom: 0; }
+.prep-item-sub { display: block; color: var(--color-ink-muted); font-size: var(--text-caption); }
+
+.prep-order-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.prep-order-list li { border-bottom: 1px dotted var(--color-line); }
+.prep-order-list li:last-child { border-bottom: 0; }
+.prep-order-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.prep-order-row:hover { color: var(--color-accent-pressed); }
+.prep-order-note { color: var(--color-warn); font-size: var(--text-caption); font-weight: 500; }
+
+@media print {
+  .no-print,
+  .shell-nav,
+  .shell-mobile-bar { display: none !important; }
+  .orders-page { max-width: none; }
+  .orders-card,
+  .prep-stat { box-shadow: none; border: 1px solid var(--color-line); break-inside: avoid; }
+}

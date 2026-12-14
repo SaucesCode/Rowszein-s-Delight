@@ -112,6 +112,7 @@ class ShopSettingsInputSerializer(serializers.Serializer):
     order_cutoff = serializers.TimeField(format=TIME_FORMAT, allow_null=True)
     show_hours = serializers.BooleanField()
     payment_methods = serializers.ListField(child=serializers.CharField(), max_length=8)
+    payment_instructions = _text(600, required=False, default='')
     hours = HoursRowSerializer(many=True)
     towns = TownRowSerializer(many=True, max_length=MAX_TOWNS)
     days_off = DayOffRowSerializer(many=True, max_length=MAX_DAYS_OFF)
@@ -222,6 +223,7 @@ def managed_document():
         **_contact_and_ordering(settings),
         'show_hours': settings.show_hours,
         'order_email': settings.order_email,
+        'payment_instructions': settings.payment_instructions,
         'revision': settings.revision,
         'updated_at': settings.updated_at.isoformat(),
         'hours': [{'weekday': row.weekday, 'is_open': row.is_open, 'opens': _time(row.opens), 'closes': _time(row.closes)}

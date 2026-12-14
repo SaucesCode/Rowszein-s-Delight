@@ -113,6 +113,35 @@ export default function OrderSheet(props: OrderSheetProps) {
     };
   }, [card, sent]);
 
+  const copyTrackingLink = () => {
+    if (!sent) return;
+    const link = `${window.location.origin}/order/${sent.order.token}`;
+    if (!navigator.clipboard) {
+      setNote(`Your tracking link: ${link}`);
+      return;
+    }
+    navigator.clipboard.writeText(link).then(
+      () => setNote("Tracking link copied."),
+      () => setNote(`Your tracking link: ${link}`),
+    );
+  };
+
+  const messageSentOrder = () => {
+    if (!sent) return;
+    const link = `${window.location.origin}/order/${sent.order.token}`;
+    const feePart = sent.order.delivery_fee === null ? " + delivery" : "";
+    const text = `Hi Rowszein's Delight! I just sent order ${sent.order.number} (${sent.order.fulfilment_line}, ${formatPeso(Number(sent.order.total))}${feePart}). Track: ${link}`;
+    window.open(messengerUrl, "_blank", "noopener,noreferrer");
+    if (!navigator.clipboard) {
+      setNote(`Share order ${sent.order.number} in the Messenger chat.`);
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => setNote(`Order ${sent.order.number} copied — paste it into Messenger.`),
+      () => setNote(`Share order ${sent.order.number} in the Messenger chat.`),
+    );
+  };
+
   const openMessenger = () => {
     const text = orderText(boxes.boxes, cart.items, total, form.customer_name.trim());
     window.open(messengerUrl, "_blank", "noopener,noreferrer");
@@ -284,6 +313,8 @@ export default function OrderSheet(props: OrderSheetProps) {
                 setNote(null);
                 setCard(true);
               }}
+              onCopyLink={copyTrackingLink}
+              onMessageOrder={messageSentOrder}
               onDone={close}
               notice={sent.notice}
             />
@@ -447,6 +478,10 @@ export default function OrderSheet(props: OrderSheetProps) {
           boxes={sent.boxes}
           singles={sent.singles}
           total={Number(sent.order.total)}
+          deliveryFee={sent.order.delivery_fee}
+          fulfilment={sent.order.fulfilment}
+          fulfilmentLine={sent.order.fulfilment_line}
+          meetupNote={sent.order.meetup_place_note}
           name={sent.name}
           number={sent.order.number}
           madeAt={new Date(sent.order.created_at)}

@@ -61,11 +61,28 @@ class ShopSettingsModelTests(TestCase):
 
     def test_public_settings_tolerate_malformed_or_expired_access_cookie(self):
         from rest_framework.test import APIClient
-        ShopSettings.objects.filter(pk=1).update(order_email='private-owner@example.com')
+        ShopSettings.objects.filter(pk=1).update(
+            order_email='private-owner@example.com',
+            payment_instructions='GCash 0917 000 0000 - Rose',
+        )
         client = APIClient()
         client.cookies['access_token'] = 'not-a-valid-jwt'
         response = client.get('/api/shop/settings/')
         self.assertEqual(response.status_code, 200)
         data = response.json()['data']
         self.assertNotIn('order_email', data)
+        self.assertNotIn('payment_instructions', data)
         self.assertEqual(data['messenger_url'], 'https://m.me/rowszeinsdelight')
+
+    def test_health_endpoint_reports_database_status(self):
+        from unittest import mock
+        from django.db import DatabaseError
+        from rest_framework.test import APIClient
+        client = APIClient()
+        ok = client.get('/api/health/')
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.json(), {'status': 'ok', 'database': 'ok'})
+        with mock.patch('backend.health.connection.cursor', side_effect=DatabaseError('down')):
+            degraded = client.get('/api/health/')
+        self.assertEqual(degraded.status_code, 503)
+        self.assertEqual(degraded.json(), {'status': 'degraded', 'database': 'unavailable'})

@@ -50,6 +50,8 @@ export interface PlacedOrder extends OrderLines {
 /** The customer's status page. */
 export interface PublicOrder extends OrderLines {
   customer_first_name: string;
+  /** Present only when status === "confirmed" and configured by the owner. */
+  payment_instructions?: string;
 }
 
 export interface OwnerOrderRow {
@@ -90,3 +92,51 @@ export interface OwnerOrderList {
 }
 
 export type OrderFilter = "waiting" | "confirmed" | "declined" | "all";
+
+export interface PrepDonutRow {
+  product: number;
+  name: string;
+  total_quantity: number;
+  singles: number;
+  in_boxes: number;
+}
+
+export interface PrepPartnerRow {
+  partner: string;
+  product: number;
+  name: string;
+  total_quantity: number;
+}
+
+export interface PrepBoxRow {
+  name: string;
+  size: number;
+  count: number;
+}
+
+export interface PrepOrderRow {
+  id: number;
+  number: string;
+  customer_name: string;
+  fulfilment: Fulfilment;
+  fulfilment_line: string;
+  town_name: string;
+  meetup_place_name: string;
+  meetup_time: string | null;
+  note: string;
+  item_count: number;
+  box_count: number;
+  total: string;
+}
+
+export interface OrderPrepSheet {
+  date: string;
+  confirmed_count: number;
+  waiting_count: number;
+  delivery_count: number;
+  meetup_count: number;
+  donuts: PrepDonutRow[];
+  partner_items: PrepPartnerRow[];
+  boxes: PrepBoxRow[];
+  orders: PrepOrderRow[];
+}

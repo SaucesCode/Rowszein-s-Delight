@@ -132,8 +132,14 @@ def placed_document(order) -> dict:
 
 
 def status_document(order) -> dict:
-    """The public status page. First name only; never the phone, address or note."""
-    return {**order_lines(order), 'customer_first_name': order.customer_name.split()[0] if order.customer_name else ''}
+    """The public status page. First name only; payment instructions only after confirmation."""
+    from shop.models import ShopSettings
+    instructions = ShopSettings.load().payment_instructions if order.shown_status == 'confirmed' else ''
+    return {
+        **order_lines(order),
+        'customer_first_name': order.customer_name.split()[0] if order.customer_name else '',
+        'payment_instructions': instructions,
+    }
 
 
 def owner_row(order) -> dict:

@@ -26,14 +26,24 @@ function useCanManage() {
   return { scope: queryScope(auth.data), allowed: can(auth.data, "orders.manage") };
 }
 
-export function useOrders(status: OrderFilter, page: number) {
+export function useOrders(status: OrderFilter, page: number, q = "", deliveryDate = "") {
   const { scope, allowed } = useCanManage();
   return useQuery({
-    queryKey: ["orders", scope, status, page],
-    queryFn: () => orderService.list({ status, page }),
+    queryKey: ["orders", scope, status, page, q, deliveryDate],
+    queryFn: () => orderService.list({ status, page, q: q || undefined, delivery_date: deliveryDate || undefined }),
     enabled: allowed,
     refetchInterval: REFRESH,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useOrderPrep(date: string) {
+  const { scope, allowed } = useCanManage();
+  return useQuery({
+    queryKey: ["orders", scope, "prep", date],
+    queryFn: () => orderService.prep(date),
+    enabled: allowed && /^\d{4}-\d{2}-\d{2}$/.test(date),
+    refetchInterval: REFRESH,
   });
 }
 
