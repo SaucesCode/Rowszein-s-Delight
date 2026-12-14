@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import RecordLoadError from "@/components/RecordLoadError";
 import { useConfirmOrder, useDeclineOrder, useOrder } from "@/hooks/useOrders";
-import { deliveryDayLabel, displayPhone } from "@/lib/orderCheckout";
+import { displayPhone } from "@/lib/orderCheckout";
 import { validRecordId } from "@/lib/managementQueryKeys";
 import { formatPeso } from "@/pages/dashboard/report-format";
 import type { OwnerOrder } from "@/types/order.types";
@@ -81,7 +81,7 @@ function OrderDetail({ order }: { order: OwnerOrder }) {
       <header className="page-head orders-detail-head">
         <div>
           <h1 ref={headingRef} tabIndex={-1} className="type-page num orders-detail-title">{order.number}</h1>
-          <p className="page-lede">{deliveryDayLabel(order.delivery_date)} · {order.town_name}</p>
+          <p className="page-lede">{order.fulfilment_line}</p>
         </div>
         <span className={`status-pill is-${order.status}`}>{STATUS_LABELS[order.status]}</span>
       </header>
@@ -89,7 +89,7 @@ function OrderDetail({ order }: { order: OwnerOrder }) {
       <div className="orders-detail-grid">
         <section className="orders-card" aria-labelledby={`${ids}-customer`}>
           <h2 id={`${ids}-customer`} className="orders-card-title">Customer</h2>
-          <p className="orders-customer-name">{order.customer_name}</p>
+          <p className="orders-customer-name">{order.customer_name || "Customer details cleared"}</p>
           {order.contact_cleared_at ? (
             <p className="orders-muted">Contact details cleared after 90 days.</p>
           ) : (
@@ -99,7 +99,17 @@ function OrderDetail({ order }: { order: OwnerOrder }) {
                 <a className="btn-secondary" href={`sms:${dialPhone}`}><MessageSquare size={18} aria-hidden="true" /> Text</a>
               </div>
               <dl className="orders-facts">
-                <div><dt>Address</dt><dd>{order.address}</dd></div>
+                {order.fulfilment === "meetup" ? (
+                  <div>
+                    <dt>Meet-up spot</dt>
+                    <dd>
+                      {order.meetup_place_name}
+                      {order.meetup_place_note ? ` — ${order.meetup_place_note}` : ""}
+                    </dd>
+                  </div>
+                ) : (
+                  <div><dt>Address</dt><dd>{order.address}</dd></div>
+                )}
                 {order.note && <div><dt>Note</dt><dd>{order.note}</dd></div>}
               </dl>
             </>
@@ -128,7 +138,10 @@ function OrderDetail({ order }: { order: OwnerOrder }) {
           </ul>
           <dl className="checkout-totals">
             <div><dt>Items</dt><dd className="num">{formatPeso(Number(order.subtotal))}</dd></div>
-            <div><dt>Delivery</dt><dd>{order.delivery_fee === null ? "To confirm" : formatPeso(Number(order.delivery_fee))}</dd></div>
+            <div>
+              <dt>{order.fulfilment === "meetup" ? "Meet-up" : "Delivery"}</dt>
+              <dd>{order.delivery_fee === null ? "To confirm" : Number(order.delivery_fee) === 0 ? "Free" : formatPeso(Number(order.delivery_fee))}</dd>
+            </div>
             <div className="checkout-total"><dt>Total</dt><dd className="num">{formatPeso(Number(order.total))}</dd></div>
           </dl>
         </section>

@@ -24,6 +24,8 @@ os.environ.update(
     SECRET_KEY="local-regression-tests-only-not-a-deployment-key-1234567890",
     DEBUG="False",
     DATABASE_URL="sqlite:///:memory:",
+    DB_SSL_REQUIRE="False",
+    ADMIN_URL="admin/",
     ALLOWED_HOSTS="localhost,127.0.0.1,testserver",
     CSRF_TRUSTED_ORIGINS="http://localhost:5173",
     CORS_ALLOWED_ORIGINS="http://localhost:5173",

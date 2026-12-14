@@ -1,5 +1,7 @@
 # ISO standards review: Rowszein's Delight
 
+> **Historical checkpoint (13–14 November 2026):** This self-review predates online orders, meet-ups, shop settings, partner items, GitHub Actions CI, and the subsequent December 2026 ISO-aligned engineering review fixes. Control/clause references below reflect the original self-review notes and are not accredited ISO conformity findings.
+
 **Date:** 13 November 2026 · **Branch:** `codex/phase-b2-products-ingredients` · **Scope:** online shop, management app, Django API
 
 This is a technical self-review of the system against four standards, based on evidence gathered from the code, automated tools and browser testing. It is not a certification. Two standards in particular cannot be "passed" by software alone:

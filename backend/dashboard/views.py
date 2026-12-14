@@ -165,6 +165,10 @@ class ProfitMarginView(APIView):
 
     def get(self, request):
         products = Product.objects.all().order_by('name')
+        recipes_by_product = {
+            recipe.product_id: recipe
+            for recipe in Recipe.objects.prefetch_related('recipe_ingredients__ingredient').all()
+        }
         result = []
 
         for product in products:
@@ -176,13 +180,11 @@ class ProfitMarginView(APIView):
                 # Their price is the cost; the profit per item is the patong.
                 production_cost = float(product.partner_payout)
             else:
-                try:
-                    recipe = Recipe.objects.prefetch_related(
-                        'recipe_ingredients__ingredient'
-                    ).get(product=product)
+                recipe = recipes_by_product.get(product.id)
+                if recipe is not None:
                     production_cost = float(recipe.cost_per_unit)
                     has_recipe = True
-                except Recipe.DoesNotExist:
+                else:
                     production_cost = 0
 
             profit_per_unit = selling_price - production_cost

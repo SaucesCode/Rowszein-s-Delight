@@ -1,10 +1,11 @@
 from accounts.permissions import BusinessPermission
 from backend.date_filters import filter_by_business_date
+from backend.exports import csv_safe, pdf_generated_date
 from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.http import HttpResponse
-from datetime import datetime
+from decimal import Decimal, localcontext
 import csv
 import io
 
@@ -106,8 +107,8 @@ class ExpenseExportCSVView(APIView):
             writer.writerow([
                 expense.id,
                 expense.date,
-                expense.get_category_display(),
-                expense.description,
+                csv_safe(expense.get_category_display()),
+                csv_safe(expense.description),
                 expense.amount,
             ])
 
@@ -128,14 +129,14 @@ class ExpenseExportPDFView(APIView):
 
         elements.append(Paragraph("Expenses Report", styles['Title']))
         elements.append(Paragraph(
-            f"Rowszein's Delight — Generated {datetime.now().strftime('%B %d, %Y')}",
+            f"Rowszein's Delight — Generated {pdf_generated_date()}",
             styles['Normal']
         ))
         elements.append(Spacer(1, 20))
 
         table_data = [['ID', 'Date', 'Category', 'Description', 'Amount']]
 
-        total_expenses = 0
+        total_expenses = Decimal('0.00')
         for expense in queryset:
             table_data.append([
                 str(expense.id),
@@ -144,7 +145,9 @@ class ExpenseExportPDFView(APIView):
                 expense.description or '—',
                 f"₱{expense.amount:,.2f}",
             ])
-            total_expenses += float(expense.amount)
+            with localcontext() as context:
+                context.prec = 50
+                total_expenses += expense.amount
 
         table_data.append(['', '', '', 'Total Expenses', f"₱{total_expenses:,.2f}"])
 

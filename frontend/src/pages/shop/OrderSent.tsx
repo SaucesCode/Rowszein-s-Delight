@@ -1,7 +1,6 @@
 import type { Ref } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Download } from "lucide-react";
-import { deliveryDayLabel } from "@/lib/orderCheckout";
 import { formatPeso } from "@/pages/dashboard/report-format";
 import type { PlacedOrder } from "@/types/order.types";
 
@@ -26,10 +25,13 @@ export default function OrderSent({ order, phone, headingRef, savingCard, cardNo
       <p className="order-sent-number num">{order.number}</p>
       {notice && <p className="checkout-problems" role="alert">{notice}</p>}
       <p>
-        We'll confirm by text or call on <strong className="num">{phone}</strong>. Your order is for{" "}
-        {deliveryDayLabel(order.delivery_date)} in {order.town_name}, {formatPeso(Number(order.total))}
+        We'll confirm by text or call on <strong className="num">{phone}</strong>.{" "}
+        {order.fulfilment_line} · {formatPeso(Number(order.total))}
         {order.delivery_fee === null ? " plus delivery." : "."}
       </p>
+      {order.fulfilment === "meetup" && order.meetup_place_note && (
+        <p className="box-sheet-help">{order.meetup_place_note}</p>
+      )}
       <div className="order-sent-actions">
         <Link className="btn-primary" to={`/order/${order.token}`}>Check your order</Link>
         {!notice && (

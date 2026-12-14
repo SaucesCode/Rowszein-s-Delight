@@ -13,6 +13,11 @@ def current_time() -> datetime:
     return timezone.now()
 
 
+def local_date() -> date:
+    """Today's date in Manila time from the orders clock."""
+    return timezone.localdate(current_time())
+
+
 def day_label(day: date) -> str:
     """"Nov 18"."""
     return f'{day:%b} {day.day}'

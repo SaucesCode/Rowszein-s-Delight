@@ -30,6 +30,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(migrations.RunPython.noop, restore_sqlite_throttle_triggers),
         migrations.RemoveConstraint(
             model_name='auththrottlebucket',
             name='at_scope_valid',

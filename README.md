@@ -84,6 +84,7 @@ The owner edits the shop's own details under **Shop settings** in the sidebar, w
 * **Delivery hours** for each weekday: closed, or one opening and closing time. They stay hidden from customers until **Show delivery hours in the shop** is switched on. If every day is closed, the shop says "Message us for delivery days".
 * **Days off**: date ranges with an optional note, such as "Dec 24–26 · Christmas break". Days off that have ended are dropped when the page is saved.
 * **Delivery towns**: Lucena City, Tayabas and Sariaya to start. Each town can be switched off and has its own fee. A blank fee shows "Fee confirmed when we reply", and ₱0 shows "Free delivery".
+* **Meet-up places**: up to 10 spots with a customer note and seven weekday hour rows. Customers can pick a meet-up place, day, and 30-minute slot inside its hours (at least 60 minutes ahead for same-day orders) with ₱0 delivery fee.
 * **Ordering**:
   * how far ahead to order, with an optional cutoff, for example "Order by 3:00 PM for next-day delivery";
   * **Pause orders**: customers can still browse, but Save order card and Send on Messenger are disabled and show the pause message;
@@ -127,12 +128,12 @@ Customers send their order from the shop, and it is saved in the app. Messenger 
 
 * **Pricing:** the server prices every order from the current catalog; the customer's browser never sends prices.
 * **Duplicates:** a double tap or a retry sends the same order key, so only one order is saved.
-* **Spam protection:** a connection can send at most 20 orders in 10 minutes (only saved orders count; set `OS` in `AUTH_RATE_LIMITS` to change it). The order endpoint accepts JSON only, so other websites can't submit orders through their visitors' browsers. If a retry changes an order that was already saved, the customer is told so instead of the changes being dropped.
-* **Emails:** every new order is emailed to the private "New-order emails go to" address in Shop settings, through Resend.
-  * The email is sent after the order is saved, and is retried when the owner opens Orders. A failed email never loses an order.
+* **Spam protection:** a connection can send at most 20 saved orders in 10 minutes (`OS`), 60 order requests per minute (`OR`), and 60 status checks per minute (`ST`, all configurable in `AUTH_RATE_LIMITS`). Order payloads are capped at 32 KB and JSON-only, so other websites can't submit orders through their visitors' browsers. If a retry changes an order that was already saved, the customer is told so instead of the changes being dropped.
+* **Emails:** every new order is emailed to the private "New-order emails go to" address in Shop settings, through Resend (with an `Idempotency-Key` per outbox row).
+  * The email is sent after the order is saved, and is retried by the `send_order_emails` cron job (and when the owner opens Orders). If `RESEND_API_KEY` is missing in production, rows stay retryable (`failed`) rather than being marked sent. A failed email never loses an order.
   * The email leaves out the customer's phone, address and note.
-* **Privacy:** phone, address and note are cleared 90 days after the delivery day. The order and its sale stay.
-* **Delivery fees:** the town's fee shows on the order, but it is not added to the sale yet; the sale notes mention it.
+* **Privacy:** customer name, phone, address and note are cleared 90 days after the delivery day, and `/order/<token>` links expire after 90 days. Confirmed sale notes keep the order number and fulfilment summary without copying the customer's full name.
+* **Delivery fees:** the town's fee shows on the order (₱0 for meet-ups), and sale notes record it.
 
 API (under `/api/orders/`):
 
@@ -145,7 +146,7 @@ API (under `/api/orders/`):
 | `POST manage/<id>/confirm/` | Owner | Record the sale |
 | `POST manage/<id>/decline/` | Owner | Decline with a message |
 
-Management commands: `send_order_emails` (retry due emails) and `clear_old_order_contacts` (the 90-day clean-up). The Orders page does both when opened.
+Management commands (scheduled via `render.yaml`): `cleanup_auth_security --execute` (prune old throttle buckets/sessions), `send_order_emails` (retry due emails) and `clear_old_order_contacts` (the 90-day clean-up).
 
 ## Design
 
@@ -172,7 +173,7 @@ The look is "pâtisserie pink": blush and white, cocoa-plum ink, one raspberry a
 
 The project is being built incrementally, focusing on core business functionality before advanced features.
 
-Current work (branch `pre-launch-hardening`): fixes from the [ISO standards review](docs/ISO_REVIEW.md), covering package upgrades, photo storage, HTTPS, accessibility and tests.
+Current work (branch `my-website`): pre-launch hardening, online orders, meet-ups, and ISO-aligned engineering review fixes.
 
 ### Running the tests
 
@@ -207,7 +208,7 @@ Earlier checkpoint: Phase 1B.3 disposable database verification was completed fo
 ## Deployment
 
 * **Frontend:** Vercel, with `frontend` as the root directory. `frontend/vercel.json` sends `/api` to the backend and sets the security headers, including a Content-Security-Policy that only allows the site's own scripts and photos from Cloudinary. A new outside service (for example an analytics script) must be added to that policy, or the browser will block it.
-* **Backend:** Render. Every deploy must run `python manage.py migrate` (for example in the build command) so new database changes, such as `products/0005_boxes`, `products/0006_partners`, `products/0007_boxsize_max_flavors`, `products/0008_product_shape`, `sales/0004_sale_current_boxes`, `shop/0001_initial`, `shop/0002_seed_settings`, `shop/0003_shopsettings_order_email`, `accounts/0004_order_rate_limit_scope` and `orders/0001_initial` and `orders/0002_order_fingerprint`, are applied. Online orders also need `RESEND_API_KEY`, `ORDER_EMAIL_FROM` and `APP_URL` set on Render (see `backend/.env.example`); without the key, new-order emails are only logged. Before launch, check that `AUTH_PROXY_MODE` and `AUTH_TRUSTED_PROXY_CIDRS` let the backend see each customer's own address behind Vercel and Render; otherwise all customers share one order limit.
+* **Backend:** Render (defined in `render.yaml`). Every deploy runs `python manage.py migrate` in the build command so all migrations — including `products/0005_boxes`, `products/0006_partners`, `products/0007_boxsize_max_flavors`, `products/0008_product_shape`, `sales/0004_sale_current_boxes`, `shop/0001_initial`, `shop/0002_seed_settings`, `shop/0003_shopsettings_order_email`, `shop/0004_meetup_places`, `accounts/0004_order_rate_limit_scope`, `accounts/0005_public_order_request_scopes`, `orders/0001_initial`, `orders/0002_order_fingerprint`, and `orders/0003_meetups` — are applied. `render.yaml` also schedules `cleanup_auth_security --execute`, `send_order_emails`, and `clear_old_order_contacts`. Database TLS is required by default in production (`DB_SSL_REQUIRE=True`), and Django Admin can be moved off `/admin/` via `ADMIN_URL`. Online orders also need `RESEND_API_KEY`, `ORDER_EMAIL_FROM` and `APP_URL` set on Render (see `backend/.env.example`). Before launch, check that `AUTH_PROXY_MODE` and `AUTH_TRUSTED_PROXY_CIDRS` let the backend see each customer's own address behind Vercel and Render; otherwise all customers share one order limit.
 * **Photos:** stored on Cloudinary in production. Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` on Render; without them, photos are saved to the server's disk, which Render wipes on redeploy. Photos must be JPG, PNG or WEBP and under 5 MB.
 * **Database backups:** the live database is on Supabase. Take and check a backup every week and before every deploy with a migration; see [Database backup and restore](docs/BACKUP_AND_RESTORE.md).
 * **Logs:** the backend writes one JSON line per event to stdout (Render's Logs tab), including every sign-in. Each response has an `X-Request-ID` header that matches its log lines.

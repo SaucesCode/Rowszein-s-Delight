@@ -5,7 +5,10 @@ import type { CartItem, useCart } from "@/hooks/useCart";
 import { usePlaceOrder } from "@/hooks/useOrders";
 import { flavorOf } from "@/lib/flavor";
 import {
+  allowedMeetupDates,
   checkoutErrors,
+  meetupTimes,
+  offerablePlaces,
   orderPayload,
   rememberLastOrder,
   type CheckoutField,
@@ -14,7 +17,7 @@ import {
 import BoxArt from "@/pages/boxes/BoxArt";
 import { formatPeso } from "@/pages/dashboard/report-format";
 import { OrderRequestError } from "@/services/order.service";
-import type { PlacedOrder } from "@/types/order.types";
+import type { Fulfilment, PlacedOrder } from "@/types/order.types";
 import type { PublicShopSettings } from "@/types/shopSettings.types";
 import CheckoutForm from "./CheckoutForm";
 import OrderCard from "./OrderCard";
@@ -151,8 +154,36 @@ export default function OrderSheet(props: OrderSheetProps) {
   };
 
   const change = (field: CheckoutField, value: string) => {
-    setForm(current => ({ ...current, [field]: value }));
+    const now = new Date();
+    setForm(current => {
+      const next = { ...current, [field]: value };
+      if (settings && current.fulfilment === "meetup") {
+        const place = offerablePlaces(settings, now).find(option => String(option.id) === next.meetup_place);
+        if (field === "meetup_place") {
+          if (!place || !allowedMeetupDates(settings, place, now).includes(next.delivery_date)) next.delivery_date = "";
+          if (!place || !next.delivery_date || !meetupTimes(place, next.delivery_date, now).includes(next.meetup_time)) next.meetup_time = "";
+        } else if (field === "delivery_date") {
+          if (!place || !next.delivery_date || !meetupTimes(place, next.delivery_date, now).includes(next.meetup_time)) next.meetup_time = "";
+        }
+      }
+      return next;
+    });
     if (errors[field]) setErrors(current => ({ ...current, [field]: undefined }));
+  };
+
+  const changeFulfilment = (mode: Fulfilment) => {
+    setForm(current => ({ ...current, fulfilment: mode }));
+    setErrors(current => {
+      const next = { ...current, delivery_date: undefined };
+      if (mode === "meetup") {
+        next.town = undefined;
+        next.address = undefined;
+      } else {
+        next.meetup_place = undefined;
+        next.meetup_time = undefined;
+      }
+      return next;
+    });
   };
 
   const showProblems = (fieldErrors: Partial<Record<CheckoutField, string>>, others: string[]) => {
@@ -181,7 +212,7 @@ export default function OrderSheet(props: OrderSheetProps) {
         cart.clearCart();
         boxes.clearBoxes();
         setClientKey(crypto.randomUUID());
-        setForm(current => ({ ...current, delivery_date: "", note: "" }));
+        setForm(current => ({ ...current, delivery_date: "", meetup_time: "", note: "" }));
         setNote(null);
         setView("sent");
       },
@@ -210,9 +241,17 @@ export default function OrderSheet(props: OrderSheetProps) {
     });
   };
 
+  const now = new Date();
+  const hasDelivery = (settings?.towns.length ?? 0) > 0;
+  const hasMeetup = settings ? offerablePlaces(settings, now).length > 0 : false;
+  const neitherOffered = !!settings && !hasDelivery && !hasMeetup;
   const continueBlocked = paused ?? (settingsFailed
     ? "We can't take orders here right now. Send your order on Messenger instead."
-    : !settings ? "Loading delivery details…" : null);
+    : !settings
+      ? "Loading delivery details…"
+      : neitherOffered
+        ? "We're not taking orders for delivery or meet-ups right now. Message us on Messenger."
+        : null);
 
   return (
     <dialog
@@ -253,7 +292,7 @@ export default function OrderSheet(props: OrderSheetProps) {
               event.preventDefault();
               send();
             }}>
-              <h3 ref={viewHeadingRef} tabIndex={-1} className="checkout-title">Delivery details</h3>
+              <h3 ref={viewHeadingRef} tabIndex={-1} className="checkout-title">{hasMeetup ? "Order details" : "Delivery details"}</h3>
               <p className="checkout-lede">
                 {orderSummary(boxes.boxes.length, cart.totalItems, cart.items.some(item => item.partner))} · {formatPeso(total)}
               </p>
@@ -262,7 +301,16 @@ export default function OrderSheet(props: OrderSheetProps) {
                   <ul>{problems.map(problem => <li key={problem}>{problem}</li>)}</ul>
                 </div>
               )}
-              <CheckoutForm ids={ids} form={form} errors={errors} settings={settings} now={new Date()} subtotal={total} onChange={change} />
+              <CheckoutForm
+                ids={ids}
+                form={form}
+                errors={errors}
+                settings={settings}
+                now={now}
+                subtotal={total}
+                onChange={change}
+                onFulfilment={changeFulfilment}
+              />
             </form>
           ) : empty ? (
             <div className="box-sheet-empty">
@@ -349,6 +397,11 @@ export default function OrderSheet(props: OrderSheetProps) {
                 className="btn-primary"
                 onClick={() => {
                   setNote(null);
+                  if (!hasDelivery && hasMeetup && form.fulfilment !== "meetup") {
+                    changeFulfilment("meetup");
+                  } else if (hasDelivery && !hasMeetup && form.fulfilment !== "delivery") {
+                    changeFulfilment("delivery");
+                  }
                   setView("details");
                 }}
                 disabled={!!continueBlocked}

@@ -30,6 +30,7 @@ tests.push(['photos may load from Cloudinary over HTTPS only',()=>{
   assert.ok(!csp['img-src'].some(s=>s==='*'||s==='https:'||s==='http:'));
 }]);
 tests.push(['companion headers are set',()=>{
+  assert.match(header('Strict-Transport-Security'),/max-age=31536000/);
   assert.equal(header('X-Content-Type-Options'),'nosniff');
   assert.equal(header('Referrer-Policy'),'strict-origin-when-cross-origin');
   assert.match(header('Permissions-Policy'),/camera=\(\)/);

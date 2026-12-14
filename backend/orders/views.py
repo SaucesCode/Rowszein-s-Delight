@@ -1,7 +1,7 @@
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import APIException, Throttled
 from rest_framework.parsers import JSONParser
@@ -13,12 +13,14 @@ from shop.serializers import flatten_errors
 
 from . import delivery
 from .emails import email_problem, retry_due_emails_soon
-from .limits import TOO_MANY, OrderGate
+from .limits import TOO_MANY, TOO_MANY_REQUESTS, OrderGate
 from .models import OnlineOrder
 from .pricing import OrderRefused
-from .owner import clear_old_contacts, confirm_order, decline_order
+from .owner import confirm_order, decline_order, status_link_expired
 from .serializers import DeclineInput, PlaceOrderInput, owner_document, owner_row, placed_document, status_document
 from .services import OrderAlreadySent, place_order
+
+MAX_ORDER_BODY_BYTES = 32768
 
 
 def _ok(data, message='', status_code=status.HTTP_200_OK):
@@ -29,8 +31,8 @@ def _refused(errors):
     return Response({'success': False, 'error': errors}, status=status.HTTP_400_BAD_REQUEST)
 
 
-def _too_many(throttled: Throttled):
-    response = Response({'success': False, 'error': {'code': 'rate_limited', 'message': TOO_MANY}},
+def _too_many(throttled: Throttled, message: str = TOO_MANY):
+    response = Response({'success': False, 'error': {'code': 'rate_limited', 'message': message}},
                         status=status.HTTP_429_TOO_MANY_REQUESTS)
     if throttled.wait:
         response['Retry-After'] = str(int(throttled.wait))
@@ -51,6 +53,16 @@ class PlaceOrderView(APIView):
     business_actions = {'POST': 'catalog.public', 'OPTIONS': 'catalog.read'}
 
     def post(self, request):
+        native = request._request
+        try:
+            if int(native.META.get('CONTENT_LENGTH') or 0) > MAX_ORDER_BODY_BYTES or len(native.body) > MAX_ORDER_BODY_BYTES:
+                return _refused({'non_field_errors': ['Order request is too large.']})
+        except (ValueError, TypeError):
+            return _refused({'non_field_errors': ['Invalid order request.']})
+        try:
+            OrderGate.debit_request(request)
+        except Throttled as throttled:
+            return _too_many(throttled, TOO_MANY_REQUESTS)
         serializer = PlaceOrderInput(data=request.data)
         if not serializer.is_valid():
             return _refused(flatten_errors(serializer.errors))
@@ -74,13 +86,20 @@ class PlaceOrderView(APIView):
 
 
 class OrderStatusView(APIView):
-    """The customer's status page, found by the unguessable token in their link."""
+    """The customer's status page, found by the unguessable token in their link. Expires after 90 days."""
+    independent_auth_session = True
     authentication_classes = ()
     permission_classes = [BusinessPermission]
     business_actions = {'GET': 'catalog.public', 'OPTIONS': 'catalog.read'}
 
     def get(self, request, token):
+        try:
+            OrderGate.debit_status(request)
+        except Throttled as throttled:
+            return _too_many(throttled, TOO_MANY_REQUESTS)
         order = get_object_or_404(OnlineOrder.objects.select_related('sale'), token=token)
+        if status_link_expired(order, delivery.current_time().date() if delivery.current_time().tzinfo is None else delivery.local_date()):
+            raise Http404('Order not found.')
         return _ok(status_document(order))
 
 
@@ -97,12 +116,11 @@ def _owner_order(pk):
 
 
 class OwnerOrderListView(APIView):
-    """The owner's Orders list. Opening it also clears old contact details and retries due emails."""
+    """The owner's Orders list. Opening it also schedules retries for due emails."""
     permission_classes = [BusinessPermission]
     business_actions = _manage_actions('GET')
 
     def get(self, request):
-        clear_old_contacts(timezone.localdate())
         transaction.on_commit(retry_due_emails_soon)
         orders = OnlineOrder.objects.select_related('sale')
         wanted = request.query_params.get('status', '')

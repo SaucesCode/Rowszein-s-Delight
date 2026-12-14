@@ -2,6 +2,8 @@
 from collections import Counter
 from decimal import Decimal
 
+from django.db import connection
+
 from products.boxes import assortment_price, flavour_rule_message, follows_flavour_rule, shop_assortments, shop_box_sizes
 from products.models import Product
 from sales.box_lines import shop_box_price
@@ -36,8 +38,11 @@ def price_order(items: list[dict], boxes: list[dict]) -> dict:
     errors: dict[str, list[str]] = {}
     wanted = {line['product'] for line in items}
     wanted |= {content['product'] for box in boxes for content in box.get('contents', [])}
-    products = {p.pk: p for p in Product.objects.select_for_update(of=('self',)).select_related('category', 'partner')
-                .filter(pk__in=wanted).order_by('pk')}
+    if wanted and connection.vendor == 'postgresql':
+        table = connection.ops.quote_name(Product._meta.db_table)
+        with connection.cursor() as cursor:
+            cursor.execute(f'SELECT id FROM {table} WHERE id = ANY(%s) ORDER BY id FOR SHARE', [sorted(wanted)])
+    products = {p.pk: p for p in Product.objects.select_related('category', 'partner').filter(pk__in=wanted).order_by('pk')}
 
     priced_items, subtotal = [], Decimal('0.00')
     for index, line in enumerate(items):

@@ -27,12 +27,17 @@ RETRY_AFTER = timedelta(minutes=5)
 MAX_ATTEMPTS = 5
 
 
-def post_to_resend(payload: dict) -> None:
+def post_to_resend(payload: dict, *, idempotency_key: str | None = None) -> None:
     """The only network call. Raises on a non-2xx answer or a timeout."""
+    headers = {
+        'Authorization': f'Bearer {settings.RESEND_API_KEY}',
+        'Content-Type': 'application/json',
+        'User-Agent': 'rowszein-delight',
+    }
+    if idempotency_key:
+        headers['Idempotency-Key'] = idempotency_key
     request = urllib.request.Request(
-        RESEND_URL, data=json.dumps(payload).encode('utf-8'), method='POST',
-        headers={'Authorization': f'Bearer {settings.RESEND_API_KEY}', 'Content-Type': 'application/json',
-                 'User-Agent': 'rowszein-delight'},
+        RESEND_URL, data=json.dumps(payload).encode('utf-8'), method='POST', headers=headers,
     )
     with urllib.request.urlopen(request, timeout=10) as response:
         if not 200 <= response.status < 300:
@@ -90,6 +95,13 @@ def deliver(email_id: int, due_before: datetime | None = None) -> str:
         # Not an attempt: once the owner sets the address, the email still has all its tries.
         marked = claim.update(status='failed', last_error='No email address set', updated_at=timezone.now())
         return 'failed' if marked else 'skipped'
+    if not settings.RESEND_API_KEY and not settings.DEBUG:
+        # Production without a key must stay retryable rather than falsely marking the order sent.
+        marked = claim.update(status='failed', last_error="RESEND_API_KEY isn't set on the server.", updated_at=timezone.now())
+        if marked:
+            order_id = OrderEmail.objects.filter(pk=email_id).values_list('order_id', flat=True).first()
+            logger.warning('New-order email deferred (no RESEND_API_KEY)', extra={'order_id': order_id, 'outcome': 'deferred'})
+        return 'failed' if marked else 'skipped'
     if not claim.update(attempts=F('attempts') + 1, updated_at=timezone.now()):
         return 'skipped'
     email = OrderEmail.objects.select_related('order').get(pk=email_id)
@@ -101,7 +113,10 @@ def deliver(email_id: int, due_before: datetime | None = None) -> str:
     else:
         subject, text = _message(order)
         try:
-            post_to_resend({'from': settings.ORDER_EMAIL_FROM, 'to': [recipient], 'subject': subject, 'text': text})
+            post_to_resend(
+                {'from': settings.ORDER_EMAIL_FROM, 'to': [recipient], 'subject': subject, 'text': text},
+                idempotency_key=f'rowszein-order-email-{email.pk}',
+            )
         except Exception as failure:  # noqa: BLE001 - any failure is recorded on the row and retried later
             outcome, error = 'failed', _error_text(failure)
         logger.info('New-order email attempt', extra={'order_id': order.pk, 'attempt': attempt, 'outcome': outcome})

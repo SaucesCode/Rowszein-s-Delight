@@ -111,7 +111,8 @@ class MeetupConfirmTests(MeetupFixture, TestCase):
         self.assertEqual(self.confirm(order).status_code, 200)
         order.refresh_from_db()
         self.assertEqual(order.sale.notes,
-                         f'Online order {order.number}, Ana Cruz, meet-up at SM City Lucena, main entrance, Sat, Nov 21, 3:00 PM')
+                         f'Online order {order.number}, meet-up at SM City Lucena, main entrance, Sat, Nov 21, 3:00 PM')
+        self.assertNotIn('Ana Cruz', order.sale.notes)
 
     def test_renamed_or_removed_place_keeps_the_snapshot(self):
         self.assertEqual(self.meetup().status_code, 201)

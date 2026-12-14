@@ -2,6 +2,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.authentication import PublicCatalogAuthentication
 from accounts.permissions import BusinessPermission
 
 from .serializers import ShopSettingsInputSerializer, flatten_errors, managed_document, public_document
@@ -14,6 +15,7 @@ def _ok(data, message=''):
 
 class PublicShopSettingsView(APIView):
     """What the shop shows customers: contact links, delivery hours and towns, days off, ordering rules."""
+    authentication_classes = [PublicCatalogAuthentication]
     permission_classes = [BusinessPermission]
     business_actions = {'GET': 'catalog.public', 'OPTIONS': 'catalog.read'}
 

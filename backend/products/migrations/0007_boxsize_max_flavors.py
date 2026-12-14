@@ -9,10 +9,11 @@ def default_max_flavors(size):
 
 
 def set_starting_limits(apps, schema_editor):
+    db_alias = schema_editor.connection.alias
     BoxSize = apps.get_model('products', 'BoxSize')
-    for box in BoxSize.objects.all():
+    for box in BoxSize.objects.using(db_alias).all():
         box.max_flavors = min(default_max_flavors(box.size), box.size)
-        box.save(update_fields=['max_flavors'])
+        box.save(using=db_alias, update_fields=['max_flavors'])
 
 
 class Migration(migrations.Migration):

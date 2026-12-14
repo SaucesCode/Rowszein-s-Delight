@@ -21,6 +21,8 @@ ALLOWED_HOSTS = config(
     default="localhost,127.0.0.1"
 ).split(",")
 
+ADMIN_URL = config("ADMIN_URL", default="admin/").strip("/") + "/"
+
 CSRF_TRUSTED_ORIGINS = exact_origins(config(
     "CSRF_TRUSTED_ORIGINS",
     default=""
@@ -117,9 +119,12 @@ if DEBUG:
         }
     }
 else:
+    DATABASE_URL = config("DATABASE_URL")
+    DB_SSL_REQUIRE = config("DB_SSL_REQUIRE", default=not DATABASE_URL.startswith("sqlite:"), cast=bool)
     DATABASES = {
         "default": dj_database_url.config(
-            default=config("DATABASE_URL")
+            default=DATABASE_URL,
+            ssl_require=DB_SSL_REQUIRE,
         )
     }
 

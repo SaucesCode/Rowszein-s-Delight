@@ -58,3 +58,14 @@ class ShopSettingsModelTests(TestCase):
         staff = User.objects.create_user(username='settings-staff', role='staff')
         self.assertTrue(can(owner, 'shop.manage'))
         self.assertFalse(can(staff, 'shop.manage'))
+
+    def test_public_settings_tolerate_malformed_or_expired_access_cookie(self):
+        from rest_framework.test import APIClient
+        ShopSettings.objects.filter(pk=1).update(order_email='private-owner@example.com')
+        client = APIClient()
+        client.cookies['access_token'] = 'not-a-valid-jwt'
+        response = client.get('/api/shop/settings/')
+        self.assertEqual(response.status_code, 200)
+        data = response.json()['data']
+        self.assertNotIn('order_email', data)
+        self.assertEqual(data['messenger_url'], 'https://m.me/rowszeinsdelight')

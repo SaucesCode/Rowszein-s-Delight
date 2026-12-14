@@ -68,7 +68,8 @@ class ConfirmTests(OwnerFixture, TestCase):
         order.refresh_from_db()
         sale = order.sale
         self.assertEqual(sale.date, date(2026, 11, 18))
-        self.assertTrue(sale.notes.startswith(f'Online order {order.number}, Ana Cruz, Lucena City'))
+        self.assertTrue(sale.notes.startswith(f'Online order {order.number}, Lucena City'))
+        self.assertNotIn('Ana Cruz', sale.notes)
         self.assertIn('delivery fee: to confirm', sale.notes)
         self.assertEqual(sale.total_amount, Decimal('285.00'))  # 2 x 35 + box 215, as the customer saw
         self.assertEqual(sale.current_boxes[0]['price'], '215.00')
@@ -194,10 +195,12 @@ class ContactCleanupTests(OwnerFixture, TestCase):
         self.assertEqual(clear_old_contacts(today), 1)
         old.refresh_from_db()
         recent.refresh_from_db()
-        self.assertEqual((old.phone, old.address, old.note), ('', '', ''))
+        self.assertEqual((old.customer_name, old.phone, old.address, old.note), ('', '', '', ''))
         self.assertIsNotNone(old.contact_cleared_at)
-        self.assertEqual(old.customer_name, 'Ana Cruz')
+        self.assertEqual(recent.customer_name, 'Ana Cruz')
         self.assertEqual(recent.phone, '+639171234567')
+        self.assertEqual(self.client.get(f'/api/orders/status/{old.token}/').status_code, 404)
+        self.assertEqual(self.client.get(f'/api/orders/status/{recent.token}/').status_code, 200)
 
     def test_command_clears_old_contacts(self):
         order = self.placed()

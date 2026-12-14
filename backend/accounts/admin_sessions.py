@@ -118,7 +118,8 @@ class AdminSessionMiddleware(MiddlewareMixin):
     def process_request(self,request):
         # Cache the bounded body before CsrfViewMiddleware can consume a
         # multipart stream. No credential check/counter write occurs here.
-        if request.method=='POST' and request.path in {'/admin/login/','/admin/password_change/'}:
+        admin_prefix = f"/{settings.ADMIN_URL.strip('/')}"
+        if request.method=='POST' and request.path in {f'{admin_prefix}/login/', f'{admin_prefix}/password_change/'}:
             try:
                 if int(request.META.get('CONTENT_LENGTH') or 0)>16384 or len(request.body)>16384:
                     return HttpResponseBadRequest('Credential request is too large.')

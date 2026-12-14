@@ -18,10 +18,13 @@ const DAYS_OFF_SHOWN = 3;
 /** Where and when the shop delivers, from the owner's Shop settings. Sits below the fold, so loading can't jolt the page. */
 export default function DeliveryInfo({ settings, failed }: { settings?: PublicShopSettings; failed: boolean }) {
   const towns = settings?.towns ?? [];
+  const places = settings?.meetup_places ?? [];
   const lede = settings
     ? towns.length
-      ? `We deliver around ${listNames(towns.map(town => town.name))}.`
-      : "Message us to ask where we deliver."
+      ? `We deliver around ${listNames(towns.map(town => town.name))}${places.length ? " and meet at set spots" : ""}.`
+      : places.length
+        ? `Meet us at ${listNames(places.map(place => place.name))}.`
+        : "Message us to ask where we deliver."
     : `We deliver around ${listNames(DEFAULT_TOWNS)}.`;
 
   return (
@@ -70,7 +73,29 @@ function DeliveryCards({ settings }: { settings: PublicShopSettings }) {
         </article>
       )}
 
-      <article className="delivery-card" data-reveal="" style={{ "--reveal-i": 1 } as CSSProperties}>
+      {settings.meetup_places.length > 0 && (
+        <article className="delivery-card" data-reveal="" style={{ "--reveal-i": 1 } as CSSProperties}>
+          <h3 className="delivery-card-title"><MapPin size={18} aria-hidden="true" /> Meet-up spots</h3>
+          <ul className="delivery-list">
+            {settings.meetup_places.map(place => {
+              const open = (groupHours(place.hours) ?? []).filter(group => group.time !== "Closed");
+              return (
+                <li key={place.id}>
+                  <span>
+                    {place.name}
+                    {place.note ? <small className="block text-[var(--color-ink-muted)]">{place.note}</small> : null}
+                  </span>
+                  <span className="num">
+                    {open.length ? open.map(group => `${group.days} · ${group.time}`).join("; ") : "Message for hours"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </article>
+      )}
+
+      <article className="delivery-card" data-reveal="" style={{ "--reveal-i": 2 } as CSSProperties}>
         <h3 className="delivery-card-title"><Clock size={18} aria-hidden="true" /> When</h3>
         {hours && hours.length > 0 && (
           <ul className="delivery-list">

@@ -1,10 +1,10 @@
 from accounts.permissions import BusinessPermission, visible_sales
 from backend.date_filters import MANILA, filter_by_business_date, report_date_bounds
+from backend.exports import csv_safe, pdf_generated_date
 from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.http import HttpResponse
-from datetime import datetime
 from decimal import Decimal, localcontext
 import csv
 import io
@@ -130,8 +130,8 @@ class SaleExportCSVView(APIView):
                 sale.id,
                 sale.date,
                 sale.status,
-                items_summary,
-                sale.notes,
+                csv_safe(items_summary),
+                csv_safe(sale.notes),
                 sale.total_amount,
                 sale_data(sale)['total_amount'],
             ])
@@ -154,7 +154,7 @@ class SaleExportPDFView(APIView):
         elements.append(Paragraph("Sales History (not posting-date net sales)", styles['Title']))
         elements.append(Paragraph("Original transaction values include cancelled records. For gross, adjustments, cancellations and net sales use the posting-date financial report. Cancellation does not record a cash refund.", styles['Normal']))
         elements.append(Paragraph(
-            f"Rowszein's Delight — Generated {datetime.now().strftime('%B %d, %Y')}",
+            f"Rowszein's Delight — Generated {pdf_generated_date()}",
             styles['Normal']
         ))
         elements.append(Spacer(1, 20))

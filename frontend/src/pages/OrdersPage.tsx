@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Inbox } from "lucide-react";
 import { useOrders } from "@/hooks/useOrders";
-import { deliveryDayLabel } from "@/lib/orderCheckout";
 import { formatPeso } from "@/pages/dashboard/report-format";
 import type { OrderFilter } from "@/types/order.types";
 import { FILTERS, STATUS_LABELS } from "./orders/orderLabels";
@@ -75,7 +74,7 @@ export default function OrdersPage() {
                   <span className="orders-row-main">
                     <span className="orders-row-number num">{order.number}</span>
                     <span className="orders-row-name">{order.customer_name || "Customer"}</span>
-                    <span className="orders-row-meta">{deliveryDayLabel(order.delivery_date)} · {order.town_name}</span>
+                    <span className="orders-row-meta">{order.fulfilment_line}</span>
                   </span>
                   <span className="orders-row-side">
                     <span className={`status-pill is-${order.status}`}>{STATUS_LABELS[order.status]}</span>

@@ -40,8 +40,8 @@ def _assortment_unchanged(box: dict) -> bool:
 def _sale_notes(order: OnlineOrder, fee: str) -> str:
     if order.fulfilment == 'meetup':
         line = fulfilment_line(order).removeprefix('Meet-up: ')
-        return f'Online order {order.number}, {order.customer_name}, meet-up at {line}'
-    return f'Online order {order.number}, {order.customer_name}, {order.town_name}; delivery fee: {fee}'
+        return f'Online order {order.number}, meet-up at {line}'
+    return f'Online order {order.number}, {order.town_name}; delivery fee: {fee}'
 
 
 def sale_payload(order: OnlineOrder) -> dict:
@@ -96,7 +96,12 @@ def decline_order(order_id: int, actor, message: str) -> OnlineOrder:
 
 
 def clear_old_contacts(today: date) -> int:
-    """Clear phone, address and note once the delivery day is over 90 days past. The order itself stays."""
+    """Clear name, phone, address and note once the delivery day is over 90 days past. The order itself stays."""
     return OnlineOrder.objects.filter(
         delivery_date__lt=today - timedelta(days=KEEP_CONTACTS_DAYS), contact_cleared_at__isnull=True,
-    ).update(phone='', address='', note='', contact_cleared_at=timezone.now())
+    ).update(customer_name='', phone='', address='', note='', contact_cleared_at=timezone.now())
+
+
+def status_link_expired(order: OnlineOrder, today: date) -> bool:
+    """Status links expire once customer contact details are cleared or 90 days after delivery."""
+    return order.contact_cleared_at is not None or order.delivery_date < today - timedelta(days=KEEP_CONTACTS_DAYS)

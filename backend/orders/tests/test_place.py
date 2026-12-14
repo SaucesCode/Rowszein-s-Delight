@@ -116,6 +116,11 @@ class PlaceOrderTests(OrderFixture, TestCase):
         self.assertEqual(response.json()['data']['token'], first['token'])
         self.assertEqual(OnlineOrder.objects.count(), 1)
 
+    def test_oversized_order_body_is_refused(self):
+        response = self.place(note='x' * 35000)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('non_field_errors', response.json()['error'])
+
     def test_only_json_is_accepted(self):
         response = self.client.post(PLACE_URL, {'customer_name': 'Ana'})  # form-encoded, as a cross-site form would send
         self.assertEqual(response.status_code, 415)
@@ -205,6 +210,15 @@ class RateLimitTests(OrderFixture, TransactionTestCase):
             self.assertEqual(self.place(phone='12345').status_code, 400)
         self.assertEqual(self.place().status_code, 201)
 
+    @override_settings(AUTH_RATE_LIMITS={'LA': 5, 'LI': 20, 'LR': 60, 'RR': 30, 'OS': 5, 'OR': 3, 'ST': 2})
+    def test_invalid_floods_and_status_reads_are_rate_limited(self):
+        for _ in range(3):
+            self.assertEqual(self.place(phone='12345').status_code, 400)
+        self.assertEqual(self.place(phone='12345').status_code, 429)
+        self.assertEqual(self.client.get('/api/orders/status/nonexistent-token/').status_code, 404)
+        self.assertEqual(self.client.get('/api/orders/status/nonexistent-token/').status_code, 404)
+        self.assertEqual(self.client.get('/api/orders/status/nonexistent-token/').status_code, 429)
+
 
 class DeliveryDayTests(OrderFixture, TestCase):
     def assert_day_refused(self, day, message):
@@ -249,3 +263,8 @@ class OrderStatusTests(OrderFixture, TestCase):
         for private in ('phone', 'address', 'note', 'customer_name', 'token'):
             self.assertNotIn(private, data)
         self.assertEqual(self.client.get('/api/orders/status/not-a-real-token/').status_code, 404)
+
+    def test_status_link_expires_after_90_days(self):
+        token = self.place().json()['data']['token']
+        OnlineOrder.objects.filter(token=token).update(delivery_date=datetime(2026, 8, 10).date())
+        self.assertEqual(self.client.get(f'/api/orders/status/{token}/').status_code, 404)

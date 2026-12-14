@@ -5,7 +5,7 @@ import secrets
 from decimal import Decimal
 from datetime import datetime
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from shop.models import DeliveryTown, MeetupPlace, ShopSettings
@@ -84,6 +84,15 @@ def _replayed(data: dict, digest: str) -> OnlineOrder | None:
     return existing
 
 
+def _load_settings_shared() -> ShopSettings:
+    """Hold a PostgreSQL FOR SHARE lock so concurrent orders do not serialize on ShopSettings while blocking paused races."""
+    if connection.vendor == 'postgresql':
+        table = connection.ops.quote_name(ShopSettings._meta.db_table)
+        with connection.cursor() as cursor:
+            cursor.execute(f'SELECT id FROM {table} WHERE id = 1 FOR SHARE')
+    return ShopSettings.load()
+
+
 def place_order(data: dict, now: datetime, gate: OrderGate | None = None) -> tuple[OnlineOrder, bool]:
     """Save a validated order (PlaceOrderInput.validated_data). Returns (order, created).
 
@@ -98,7 +107,7 @@ def place_order(data: dict, now: datetime, gate: OrderGate | None = None) -> tup
     with transaction.atomic():
         if gate is not None:
             gate.admit()
-        settings = ShopSettings.objects.select_for_update().get(pk=1)
+        settings = _load_settings_shared()
         errors, town, place = _problems(data, settings, now)
         try:
             priced = price_order(data['items'], data['boxes'])

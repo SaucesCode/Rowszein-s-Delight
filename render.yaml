@@ -1,0 +1,120 @@
+# Render Blueprint for Rowszein's Delight backend and scheduled maintenance jobs.
+# Secret and environment-specific values (sync: false) are configured in the Render dashboard.
+services:
+  - type: web
+    name: rowszein-s-delight
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput
+    startCommand: gunicorn backend.wsgi:application
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DEBUG
+        value: "False"
+      - key: DB_SSL_REQUIRE
+        value: "True"
+      - key: LOG_LEVEL
+        value: "WARNING"
+      - key: SECRET_KEY
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: ADMIN_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_SESSION_SIGNING_KEY
+        sync: false
+      - key: AUTH_SESSION_ENV
+        sync: false
+      - key: AUTH_RATE_KEYS
+        sync: false
+      - key: AUTH_RATE_LIMITS
+        value: '{"LA":5,"LI":20,"LR":60,"RR":30,"OS":20,"OR":60,"ST":60}'
+      - key: AUTH_PROXY_MODE
+        sync: false
+      - key: AUTH_TRUSTED_PROXY_CIDRS
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: rowszein
+      - key: RESEND_API_KEY
+        sync: false
+      - key: ORDER_EMAIL_FROM
+        sync: false
+      - key: APP_URL
+        sync: false
+
+  - type: cron
+    name: rowszein-cleanup-auth-security
+    runtime: python
+    rootDir: backend
+    schedule: "0 */6 * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py cleanup_auth_security --execute
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DEBUG
+        value: "False"
+      - key: DB_SSL_REQUIRE
+        value: "True"
+      - key: SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+
+  - type: cron
+    name: rowszein-send-order-emails
+    runtime: python
+    rootDir: backend
+    schedule: "*/5 * * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py send_order_emails
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DEBUG
+        value: "False"
+      - key: DB_SSL_REQUIRE
+        value: "True"
+      - key: SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: ORDER_EMAIL_FROM
+        sync: false
+      - key: APP_URL
+        sync: false
+
+  - type: cron
+    name: rowszein-clear-old-order-contacts
+    runtime: python
+    rootDir: backend
+    # 16:15 UTC = 00:15 Asia/Manila daily
+    schedule: "15 16 * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py clear_old_order_contacts
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DEBUG
+        value: "False"
+      - key: DB_SSL_REQUIRE
+        value: "True"
+      - key: SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false

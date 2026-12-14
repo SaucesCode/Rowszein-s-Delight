@@ -2,7 +2,6 @@ import { Link, useParams } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
 import { useOrderStatus } from "@/hooks/useOrders";
 import { useShopSettings } from "@/hooks/useShopSettings";
-import { deliveryDayLabel } from "@/lib/orderCheckout";
 import { shopContact } from "@/lib/shopSettings";
 import { formatPeso } from "@/pages/dashboard/report-format";
 import { OrderRequestError } from "@/services/order.service";
@@ -59,6 +58,8 @@ export default function OrderStatusPage() {
 
 function OrderDetails({ order, messengerUrl }: { order: PublicOrder; messengerUrl: string }) {
   const text = STATUS_TEXT[order.status];
+  const isMeetup = order.fulfilment === "meetup";
+  const statusLine = order.status === "confirmed" && isMeetup ? "Your order is confirmed. See you at the meet-up." : text.line;
   return (
     <>
       <div className="order-status-head">
@@ -66,9 +67,10 @@ function OrderDetails({ order, messengerUrl }: { order: PublicOrder; messengerUr
         <span className={`status-pill is-${order.status}`}>{text.label}</span>
       </div>
       <h1>{order.customer_first_name ? `Thanks, ${order.customer_first_name}.` : "Your order"}</h1>
-      <p>{text.line}</p>
+      <p>{statusLine}</p>
       {order.owner_message && <p className="order-status-message">{order.owner_message}</p>}
-      <p>Delivery on <strong>{deliveryDayLabel(order.delivery_date)}</strong> in {order.town_name}.</p>
+      <p><strong>{order.fulfilment_line}</strong></p>
+      {isMeetup && order.meetup_place_note && <p className="field-hint">{order.meetup_place_note}</p>}
       <ul className="order-status-lines" aria-label="What you ordered">
         {order.boxes.map((box, index) => (
           <li key={`box-${index}`}>
@@ -88,7 +90,7 @@ function OrderDetails({ order, messengerUrl }: { order: PublicOrder; messengerUr
       </ul>
       <dl className="checkout-totals">
         <div>
-          <dt>Delivery</dt>
+          <dt>{isMeetup ? "Meet-up" : "Delivery"}</dt>
           <dd>{order.delivery_fee === null ? "Confirmed when we reply" : Number(order.delivery_fee) === 0 ? "Free" : formatPeso(Number(order.delivery_fee))}</dd>
         </div>
         <div className="checkout-total"><dt>Total</dt><dd className="num">{formatPeso(Number(order.total))}</dd></div>

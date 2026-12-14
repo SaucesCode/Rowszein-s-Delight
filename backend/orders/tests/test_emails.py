@@ -30,6 +30,7 @@ class OrderEmailTests(OrderFixture, TestCase):
         with mock.patch('orders.emails.post_to_resend') as post:
             self.assertEqual(deliver(self.email.pk), 'sent')
         payload = post.call_args.args[0]
+        self.assertEqual(post.call_args.kwargs.get('idempotency_key'), f'rowszein-order-email-{self.email.pk}')
         self.assertEqual(payload['to'], ['owner@example.com'])
         self.assertEqual(payload['from'], "Rowszein's Delight <onboarding@resend.dev>")
         self.assertEqual(payload['subject'], f'New order {self.order.number} for Nov 18')
@@ -51,8 +52,8 @@ class OrderEmailTests(OrderFixture, TestCase):
         self.email.refresh_from_db()
         self.assertEqual((self.email.status, self.email.last_error), ('failed', 'No email address set'))
 
-    @override_settings(RESEND_API_KEY='')
-    def test_without_api_key_logs_and_marks_sent(self):
+    @override_settings(RESEND_API_KEY='', DEBUG=True)
+    def test_without_api_key_in_debug_logs_and_marks_sent(self):
         with self.assertLogs('orders', 'INFO') as logs, mock.patch('orders.emails.post_to_resend') as post:
             self.assertEqual(deliver(self.email.pk), 'sent')
         post.assert_not_called()
@@ -60,6 +61,17 @@ class OrderEmailTests(OrderFixture, TestCase):
         self.assertNotIn('owner@example.com', ' '.join(logs.output))
         line = json.loads(JsonFormatter().format(logs.records[0]))
         self.assertEqual((line['order_id'], line['attempt'], line['outcome']), (self.order.pk, 1, 'logged'))
+
+    @override_settings(RESEND_API_KEY='', DEBUG=False)
+    def test_without_api_key_in_production_stays_retryable(self):
+        with self.assertLogs('orders', 'WARNING') as logs, mock.patch('orders.emails.post_to_resend') as post:
+            self.assertEqual(deliver(self.email.pk), 'failed')
+        post.assert_not_called()
+        self.assertIn('deferred', logs.output[0])
+        self.email.refresh_from_db()
+        self.assertEqual((self.email.status, self.email.attempts), ('failed', 0))
+        self.assertIsNone(self.email.sent_at)
+        self.assertIn('RESEND_API_KEY', self.email.last_error)
 
     def test_failure_is_retried_later_and_capped(self):
         with mock.patch('orders.emails.post_to_resend', side_effect=RuntimeError('boom')):
