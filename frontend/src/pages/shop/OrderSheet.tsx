@@ -160,7 +160,7 @@ export default function OrderSheet(props: OrderSheetProps) {
       if (settings && current.fulfilment === "meetup") {
         const place = offerablePlaces(settings, now).find(option => String(option.id) === next.meetup_place);
         if (field === "meetup_place") {
-          if (!place || !allowedMeetupDates(settings, place, now).includes(next.delivery_date)) next.delivery_date = "";
+          if (!place || !allowedMeetupDates(settings, place, now, 31).includes(next.delivery_date)) next.delivery_date = "";
           if (!place || !next.delivery_date || !meetupTimes(place, next.delivery_date, now).includes(next.meetup_time)) next.meetup_time = "";
         } else if (field === "delivery_date") {
           if (!place || !next.delivery_date || !meetupTimes(place, next.delivery_date, now).includes(next.meetup_time)) next.meetup_time = "";
