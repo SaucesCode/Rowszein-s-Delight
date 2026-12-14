@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Check, Copy, MessageCircle, Wallet } from "lucide-react";
+import { Check, Copy, MessageCircle, RefreshCw, Wallet } from "lucide-react";
 import { useOrderStatus } from "@/hooks/useOrders";
 import { useShopSettings } from "@/hooks/useShopSettings";
 import { shopContact } from "@/lib/shopSettings";
@@ -50,19 +50,39 @@ export default function OrderStatusPage() {
             </div>
           </div>
         ) : (
-          <OrderDetails order={query.data} messengerUrl={contact.messenger_url} />
+          <OrderDetails
+            order={query.data}
+            messengerUrl={contact.messenger_url}
+            refreshing={query.isFetching}
+            onRefresh={() => void query.refetch()}
+          />
         )}
       </main>
     </div>
   );
 }
 
-function OrderDetails({ order, messengerUrl }: { order: PublicOrder; messengerUrl: string }) {
+function OrderDetails({
+  order,
+  messengerUrl,
+  refreshing,
+  onRefresh,
+}: {
+  order: PublicOrder;
+  messengerUrl: string;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
   const [copied, setCopied] = useState(false);
+  const [copiedNumber, setCopiedNumber] = useState(false);
   const text = STATUS_TEXT[order.status];
   const isMeetup = order.fulfilment === "meetup";
   const statusLine = order.status === "confirmed" && isMeetup ? "Your order is confirmed. See you at the meet-up." : text.line;
   const instructions = order.status === "confirmed" ? (order.payment_instructions ?? "").trim() : "";
+
+  useEffect(() => {
+    document.title = `Order ${order.number} | Rowszein's Delight`;
+  }, [order.number]);
 
   const copyInstructions = () => {
     if (!instructions || !navigator.clipboard) return;
@@ -72,14 +92,59 @@ function OrderDetails({ order, messengerUrl }: { order: PublicOrder; messengerUr
     }, () => {});
   };
 
+  const copyNumber = () => {
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(order.number).then(() => {
+      setCopiedNumber(true);
+      window.setTimeout(() => setCopiedNumber(false), 2500);
+    }, () => {});
+  };
+
+  const activeProgress = order.status === "waiting" || order.status === "confirmed";
+
   return (
     <>
       <div className="order-status-head">
-        <span className="order-status-number num">{order.number}</span>
+        <div className="order-status-number-row">
+          <span className="order-status-number num">{order.number}</span>
+          <button
+            type="button"
+            className="btn-ghost order-number-copy"
+            onClick={copyNumber}
+            aria-label={copiedNumber ? "Order number copied" : `Copy order number ${order.number}`}
+          >
+            {copiedNumber ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+            <span>{copiedNumber ? "Copied" : "Copy #"}</span>
+          </button>
+        </div>
         <span className={`status-pill is-${order.status}`}>{text.label}</span>
       </div>
+
+      {activeProgress && (
+        <ol className="order-progress" aria-label="Order progress">
+          <li className="order-progress-step is-done">
+            <span className="order-progress-dot" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
+            <span>Order sent</span>
+          </li>
+          <li className={`order-progress-step${order.status === "confirmed" ? " is-done" : " is-current"}`}>
+            <span className="order-progress-dot" aria-hidden="true">
+              {order.status === "confirmed" ? <Check size={12} strokeWidth={3} /> : "2"}
+            </span>
+            <span>{order.status === "confirmed" ? "Confirmed" : "Waiting for confirmation"}</span>
+          </li>
+        </ol>
+      )}
+
       <h1>{order.customer_first_name ? `Thanks, ${order.customer_first_name}.` : "Your order"}</h1>
       <p>{statusLine}</p>
+      {order.status === "waiting" && (
+        <div className="order-refresh-row">
+          <button type="button" className="btn-ghost order-refresh-btn" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing}>
+            <RefreshCw size={15} className={refreshing ? "spin-icon" : undefined} aria-hidden="true" />
+            {refreshing ? "Checking…" : "Refresh status"}
+          </button>
+        </div>
+      )}
       {order.owner_message && <p className="order-status-message">{order.owner_message}</p>}
       <p><strong>{order.fulfilment_line}</strong></p>
       {isMeetup && order.meetup_place_note && <p className="field-hint">{order.meetup_place_note}</p>}

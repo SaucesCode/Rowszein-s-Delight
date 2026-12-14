@@ -117,6 +117,7 @@ function BackLink({ pathname }: { pathname: string }) {
 /** Owner chrome: sidebar on desktop, top bar + drawer on smaller screens. */
 export function OwnerShell({ children }: { children: ReactNode }) {
   const { data: user } = useMe();
+  const { data: waiting = 0 } = useWaitingCount();
   const { pathname } = useLocation();
   const drawerRef = useRef<HTMLDialogElement>(null);
   const home = homeFor(user);
@@ -158,6 +159,12 @@ export function OwnerShell({ children }: { children: ReactNode }) {
         >
           <Menu size={22} strokeWidth={1.75} aria-hidden="true" />
           <span>Menu</span>
+          {waiting > 0 && (
+            <>
+              <span className="shell-menu-badge num" aria-hidden="true">{waiting}</span>
+              <span className="sr-only">, {waiting} orders waiting</span>
+            </>
+          )}
         </button>
       </header>
 

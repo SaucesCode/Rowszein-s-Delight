@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useLowStockIngredients } from "@/hooks/useIngredients";
 import { useSales, useSalesSummary } from "@/hooks/useSales";
 import { useDashboard } from "@/hooks/useDashboard";
-import { getDateRange } from "@/lib/dateRanges";
+import { getCalendarDateRange, getDateRange } from "@/lib/dateRanges";
 import type { Ingredient } from "@/types/ingredient.types";
 import type { Sale } from "@/types/sale.types";
 
@@ -39,7 +39,7 @@ const LATEST = 5;
 /** Everything Home shows, derived from existing queries. Sales come back newest first. */
 export function useHubSnapshot(now: Date) {
   const todayRange = useMemo(() => getDateRange("today", now), [now]);
-  const weekRange = useMemo(() => getDateRange("this_week", now), [now]);
+  const weekRange = useMemo(() => getCalendarDateRange("this_week", now), [now]);
 
   const lowStock = useLowStockIngredients();
   const sales = useSales(todayRange, true);

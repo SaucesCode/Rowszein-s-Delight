@@ -40,6 +40,7 @@ export function useCreateSale() {
       queryClient.invalidateQueries({ queryKey: ["sales"] });
       queryClient.invalidateQueries({ queryKey: ["ingredients"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["partners"] });
     },
     onError: (error) => {
       identity.reject("sale:create", error);
@@ -64,6 +65,7 @@ export function useUpdateSale(id: number, revision?: string) {
       queryClient.invalidateQueries({ queryKey: ["sales"] });
       queryClient.invalidateQueries({ queryKey: ["ingredients"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["partners"] });
       toast.success("Sale updated.");
       navigate("/sales");
     },
@@ -89,6 +91,8 @@ export function useDeleteSale() {
       queryClient.invalidateQueries({ queryKey: ["sales"] });
       queryClient.invalidateQueries({ queryKey: ["ingredients"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["partners"] });
       toast.success("Sale cancelled. Its donuts are back in stock; no cash refund was recorded.");
     },
     onError: (error, variables) => {

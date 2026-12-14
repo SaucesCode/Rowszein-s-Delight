@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Download, FileSpreadsheet, FileText, Plus, Search } from "lucide-react";
 import { useDeleteSale, useSales, useSalesSummary } from "@/hooks/useSales";
@@ -10,9 +10,9 @@ import {
   customDateRange,
   dateRangeError,
   formatDayLabel,
-  getDateRange,
+  getCalendarDateRange,
+  getUpcomingRange,
   manilaDate,
-  PERIOD_OPTIONS,
   reportRangeError,
   type Period,
 } from "@/lib/dateRanges";
@@ -30,8 +30,19 @@ const PAGE_SIZE = 20;
 const CANCEL_REASONS = ["Customer changed their mind", "Recorded by mistake", "Wrong donuts on the ticket"];
 const timeFormatter = new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
 
-const PERIOD_PHRASE: Record<Period, string> = {
+type SalesPeriod = Period | "upcoming";
+
+const SALES_PERIOD_OPTIONS: { value: SalesPeriod; label: string }[] = [
+  { value: "today", label: "Today" },
+  { value: "upcoming", label: "Upcoming" },
+  { value: "this_week", label: "This week" },
+  { value: "this_month", label: "This month" },
+  { value: "custom", label: "Custom" },
+];
+
+const PERIOD_PHRASE: Record<SalesPeriod, string> = {
   today: "Today",
+  upcoming: "Today & upcoming",
   this_week: "This week",
   this_month: "This month",
   custom: "In this range",
@@ -57,14 +68,18 @@ function ReceiptsSkeleton() {
 export default function SalesPage() {
   const { data: user } = useMe();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const ids = useId();
   const canManage = can(user, "sales.update") && can(user, "sales.cancel");
   const canSeeMoney = can(user, "finance.read");
 
+  const initialDate = searchParams.get("date");
+  const validInitialDate = initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : "";
+
   const [page, setPage] = useState(1);
-  const [period, setPeriod] = useState<Period>("today");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const [period, setPeriod] = useState<SalesPeriod>(() => (validInitialDate ? "custom" : "today"));
+  const [customFrom, setCustomFrom] = useState(validInitialDate);
+  const [customTo, setCustomTo] = useState(validInitialDate);
   const [search, setSearch] = useState("");
   const [cancelTarget, setCancelTarget] = useState<Sale | null>(null);
   const [reason, setReason] = useState("");
@@ -73,7 +88,11 @@ export default function SalesPage() {
 
   const now = new Date();
   const today = manilaDate(now);
-  const range = period === "custom" ? customDateRange(customFrom, customTo) : getDateRange(period, now);
+  const range = period === "custom"
+    ? customDateRange(customFrom, customTo)
+    : period === "upcoming"
+      ? getUpcomingRange(now)
+      : getCalendarDateRange(period, now);
   const rangeError = dateRangeError(range);
   const summaryRangeError = reportRangeError(range, now);
 
@@ -92,9 +111,10 @@ export default function SalesPage() {
     [visible],
   );
 
-  const changePeriod = (next: Period) => {
+  const changePeriod = (next: SalesPeriod) => {
     setPeriod(next);
     setPage(1);
+    if (searchParams.has("date")) setSearchParams({}, { replace: true });
   };
 
   const exportAs = async (type: "csv" | "pdf") => {
@@ -173,7 +193,7 @@ export default function SalesPage() {
 
       <div className="sales-toolbar">
         <div className="segmented" role="group" aria-label="Which days">
-          {PERIOD_OPTIONS.map(option => (
+          {SALES_PERIOD_OPTIONS.map(option => (
             <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => changePeriod(option.value)}>
               {option.label}
             </button>
@@ -195,7 +215,6 @@ export default function SalesPage() {
               type="date"
               className="field-input"
               value={customFrom}
-              max={today}
               onChange={event => { setCustomFrom(event.target.value); setPage(1); }}
             />
           </div>
@@ -206,7 +225,6 @@ export default function SalesPage() {
               type="date"
               className="field-input"
               value={customTo}
-              max={today}
               onChange={event => { setCustomTo(event.target.value); setPage(1); }}
             />
           </div>
@@ -267,11 +285,16 @@ export default function SalesPage() {
           ) : period === "today" ? (
             <>
               <h2 className="type-heading">No sales yet today</h2>
-              <p>When the first customer comes in, ring them up here.</p>
-              <button type="button" className="btn-primary" onClick={() => navigate("/sales/new")}>
-                <Plus size={20} aria-hidden="true" />
-                New sale
-              </button>
+              <p>Ring up a walk-in sale here, or check Upcoming for confirmed online pre-orders scheduled for later days.</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <button type="button" className="btn-primary" onClick={() => navigate("/sales/new")}>
+                  <Plus size={20} aria-hidden="true" />
+                  New sale
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => changePeriod("upcoming")}>
+                  View upcoming sales
+                </button>
+              </div>
             </>
           ) : (
             <>

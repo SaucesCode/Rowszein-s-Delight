@@ -279,16 +279,20 @@ async function run() {
       await page.getByText('Meet-up spots').waitFor();
       await runAxe(page, `shop-${viewport.name}`);
 
-      // 2. Meet-up checkout flow with calendar + time chips (run full checkout on desktop)
+      // 2. Meet-up checkout flow with locked +63 phone, calendar + time chips (run full checkout on desktop)
       if (viewport.name === 'desktop') {
         await page.locator('#case button', { hasText: 'Strawberry Sprinkle' }).first().click();
         await page.getByRole('button', { name: /Your order/i }).click();
-        await page.getByRole('button', { name: /Continue to delivery details/i }).click();
+        await page.getByRole('button', { name: /Continue to order details/i }).click();
 
         await page.getByLabel('Your name').fill('Ana Cruz');
-        await page.getByLabel('Mobile number').fill('0917 123 4567');
+        const phoneInput = page.getByLabel('Mobile number');
+        await phoneInput.fill('0917123456789');
+        assert.equal(await phoneInput.inputValue(), '917 123 4567');
+
         await page.getByRole('radio', { name: 'Meet-up' }).check();
-        await page.getByRole('radio', { name: /SM City Lucena/i }).check();
+        // Single meet-up place auto-selects.
+        assert.equal(await page.getByRole('radio', { name: /SM City Lucena/i }).isChecked(), true);
 
         // Pick first enabled day in the custom CheckoutCalendar.
         const firstDay = page.locator('.checkout-calendar-day:not([disabled])').first();
@@ -301,15 +305,17 @@ async function run() {
         await firstSlot.click();
 
         await page.getByRole('radio', { name: 'GCash' }).check();
+        await runAxe(page, 'checkout-meetup-desktop');
         await page.getByRole('button', { name: 'Send order' }).click();
 
         await page.getByText('RD-261214-TEST').waitFor();
         await page.getByRole('button', { name: /Copy tracking link/i }).waitFor();
         assert.equal(state.lastOrderPayload?.fulfilment, 'meetup');
+        assert.equal(state.lastOrderPayload?.phone, '+639171234567');
         assert.equal(state.lastOrderPayload?.town, null);
         assert.equal(state.lastOrderPayload?.address, '');
         assert.ok(state.lastOrderPayload?.meetup_time);
-        console.log('PASS checkout meet-up calendar + time chips + order sent');
+        console.log('PASS checkout locked +63 phone + meet-up calendar + time chips + order sent');
       }
 
       // 3. Confirmed order status page with payment instructions

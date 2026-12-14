@@ -169,10 +169,32 @@
 .prep-simple-list li:last-child { border-bottom: 0; }
 .prep-item-sub { display: block; color: var(--color-ink-muted); font-size: var(--text-caption); }
 
+.prep-checklist-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.prep-checklist-meta { display: inline-flex; align-items: center; gap: var(--space-3); }
+
 .prep-order-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .prep-order-list li { border-bottom: 1px dotted var(--color-line); }
 .prep-order-list li:last-child { border-bottom: 0; }
+.prep-order-item { display: flex; align-items: center; gap: var(--space-2); }
+.prep-order-item.is-packed .prep-order-row { opacity: 0.55; }
+.prep-order-item.is-packed .orders-row-number { text-decoration: line-through; }
+.prep-check-label {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.prep-check-input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-good);
+  cursor: pointer;
+}
 .prep-order-row {
+  flex: 1 1 auto;
+  min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
@@ -186,8 +208,12 @@
 
 @media print {
   .no-print,
-  .shell-nav,
-  .shell-mobile-bar { display: none !important; }
+  .shell-sidebar,
+  .shell-topbar,
+  .shell-skip,
+  .shell-back { display: none !important; }
+  .shell-root { display: block !important; background: #fff !important; }
+  .shell-main { max-width: none !important; padding: 0 !important; }
   .orders-page { max-width: none; }
   .orders-card,
   .prep-stat { box-shadow: none; border: 1px solid var(--color-line); break-inside: avoid; }

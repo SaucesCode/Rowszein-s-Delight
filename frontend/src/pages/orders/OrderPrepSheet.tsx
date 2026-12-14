@@ -1,9 +1,30 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, ClipboardList, Printer } from "lucide-react";
 import { useOrderPrep } from "@/hooks/useOrders";
 import { manilaDate } from "@/lib/dateRanges";
 import { deliveryDayLabel } from "@/lib/orderCheckout";
 import { formatPeso } from "@/pages/dashboard/report-format";
+
+const PACKED_PREFIX = "rowszein-prep-packed:";
+
+function loadPacked(date: string): number[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(`${PACKED_PREFIX}${date}`) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((item): item is number => typeof item === "number") : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePacked(date: string, ids: number[]): void {
+  try {
+    if (ids.length === 0) localStorage.removeItem(`${PACKED_PREFIX}${date}`);
+    else localStorage.setItem(`${PACKED_PREFIX}${date}`, JSON.stringify(ids));
+  } catch {
+    // Storage blocked: local check-offs stay in memory for this visit.
+  }
+}
 
 function shiftIsoDate(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -22,6 +43,25 @@ export default function OrderPrepSheet({ date, onDateChange, onShowWaitingForDat
   const tomorrow = shiftIsoDate(today, 1);
   const query = useOrderPrep(date);
   const data = query.data;
+  const [packedByDate, setPackedByDate] = useState<Record<string, number[]>>(() => ({ [date]: loadPacked(date) }));
+  const packedIds = packedByDate[date] ?? loadPacked(date);
+  const packedSet = new Set(packedIds);
+
+  const togglePacked = (orderId: number) => {
+    setPackedByDate(current => {
+      const existing = current[date] ?? loadPacked(date);
+      const next = existing.includes(orderId) ? existing.filter(id => id !== orderId) : [...existing, orderId];
+      savePacked(date, next);
+      return { ...current, [date]: next };
+    });
+  };
+
+  const resetPacked = () => {
+    savePacked(date, []);
+    setPackedByDate(current => ({ ...current, [date]: [] }));
+  };
+
+  const packedCount = data ? data.orders.filter(order => packedSet.has(order.id)).length : 0;
 
   return (
     <div className="prep-sheet">
@@ -158,30 +198,50 @@ export default function OrderPrepSheet({ date, onDateChange, onShowWaitingForDat
               )}
 
               <section className="orders-card prep-orders-card" aria-label="Packing checklist">
-                <h3 className="orders-card-title">Packing checklist ({data.orders.length})</h3>
+                <div className="prep-checklist-head">
+                  <h3 className="orders-card-title">Packing checklist ({data.orders.length})</h3>
+                  <div className="prep-checklist-meta no-print">
+                    <span className="orders-row-meta num">{packedCount}/{data.orders.length} packed</span>
+                    {packedCount > 0 && (
+                      <button type="button" className="link-button" onClick={resetPacked}>Reset</button>
+                    )}
+                  </div>
+                </div>
                 <ul className="prep-order-list">
-                  {data.orders.map(order => (
-                    <li key={order.id}>
-                      <Link to={`/orders/${order.id}`} className="prep-order-row">
-                        <span className="orders-row-main">
-                          <span className="orders-row-number num">
-                            {order.number} · {order.customer_name || "Customer"}
+                  {data.orders.map(order => {
+                    const isPacked = packedSet.has(order.id);
+                    return (
+                      <li key={order.id} className={`prep-order-item${isPacked ? " is-packed" : ""}`}>
+                        <label className="prep-check-label no-print">
+                          <input
+                            type="checkbox"
+                            className="prep-check-input"
+                            checked={isPacked}
+                            aria-label={`Mark ${order.number} as packed`}
+                            onChange={() => togglePacked(order.id)}
+                          />
+                        </label>
+                        <Link to={`/orders/${order.id}`} className="prep-order-row">
+                          <span className="orders-row-main">
+                            <span className="orders-row-number num">
+                              {order.number} · {order.customer_name || "Customer"}
+                            </span>
+                            <span className="orders-row-meta">{order.fulfilment_line}</span>
+                            {order.note && <span className="prep-order-note">Note: {order.note}</span>}
                           </span>
-                          <span className="orders-row-meta">{order.fulfilment_line}</span>
-                          {order.note && <span className="prep-order-note">Note: {order.note}</span>}
-                        </span>
-                        <span className="orders-row-side">
-                          <span className="orders-row-meta num">
-                            {[order.box_count ? `${order.box_count} box${order.box_count === 1 ? "" : "es"}` : "",
-                              order.item_count ? `${order.item_count} item${order.item_count === 1 ? "" : "s"}` : ""]
-                              .filter(Boolean).join(" · ")}
+                          <span className="orders-row-side">
+                            <span className="orders-row-meta num">
+                              {[order.box_count ? `${order.box_count} box${order.box_count === 1 ? "" : "es"}` : "",
+                                order.item_count ? `${order.item_count} item${order.item_count === 1 ? "" : "s"}` : ""]
+                                .filter(Boolean).join(" · ")}
+                            </span>
+                            <span className="num">{formatPeso(Number(order.total))}</span>
                           </span>
-                          <span className="num">{formatPeso(Number(order.total))}</span>
-                        </span>
-                        <ChevronRight size={18} aria-hidden="true" className="orders-row-chevron no-print" />
-                      </Link>
-                    </li>
-                  ))}
+                          <ChevronRight size={18} aria-hidden="true" className="orders-row-chevron no-print" />
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             </div>

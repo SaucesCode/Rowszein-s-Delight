@@ -3,12 +3,14 @@ import { useBlocker, useNavigate } from "react-router-dom";
 import { isAxiosError } from "axios";
 import toast from "react-hot-toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import PhoneInput from "@/components/PhoneInput";
 import RecordLoadError from "@/components/RecordLoadError";
 import Row from "@/components/ui/SettingsRow";
 import Switch from "@/components/ui/Switch";
 import { useManagedShopSettings, useSaveShopSettings } from "@/hooks/useShopSettings";
 import { apiErrorMessage, apiFieldErrors } from "@/lib/csrfTransport";
 import { manilaDate } from "@/lib/dateRanges";
+import { PHONE_MESSAGE, normalisePhone } from "@/lib/orderCheckout";
 import { DEFAULT_PAUSE_MESSAGE, PAYMENT_LABELS, cutoffSentence } from "@/lib/shopSettings";
 import type { ManagedShopSettings, PaymentMethod } from "@/types/shopSettings.types";
 import DaysOffFields from "./settings/DaysOffFields";
@@ -71,6 +73,10 @@ function ShopSettingsForm({ settings }: { settings: ManagedShopSettings }) {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (draft.phone.trim() && !normalisePhone(draft.phone)) {
+      setErrors({ phone: PHONE_MESSAGE });
+      return;
+    }
     save.mutate(toPayload(draft), {
       onSuccess: doc => {
         adopt(doc);
@@ -288,14 +294,22 @@ function ShopSettingsForm({ settings }: { settings: ManagedShopSettings }) {
                 {...invalidProps(fields, "order_email")}
               />
             </Row>
-            <Row label="Phone" htmlFor={fields.fid("phone")} error={errors.phone} hint="Optional. Leave blank to hide it.">
-              <input
-                type="tel"
-                className="field-input"
-                placeholder="0917 123 4567"
+            <Row label="Phone" htmlFor={fields.fid("phone")} error={errors.phone} hint="Optional. Locked to +63 (10 digits after +63). Leave blank to hide it.">
+              <PhoneInput
+                id={fields.fid("phone")}
                 value={draft.phone}
-                onChange={event => set("phone", event.target.value)}
-                {...invalidProps(fields, "phone")}
+                aria-invalid={errors.phone ? true : undefined}
+                aria-describedby={errors.phone ? `${fields.fid("phone")}-msg` : undefined}
+                onChange={value => {
+                  set("phone", value);
+                  if (errors.phone && (!value || normalisePhone(value))) {
+                    setErrors(current => {
+                      const next = { ...current };
+                      delete next.phone;
+                      return next;
+                    });
+                  }
+                }}
               />
             </Row>
           </div>

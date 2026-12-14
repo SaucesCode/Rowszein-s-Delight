@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import PhoneInput from "@/components/PhoneInput";
 import {
   allowedDeliveryDates,
   allowedMeetupDates,
@@ -26,11 +27,12 @@ interface CheckoutFormProps {
   now: Date;
   subtotal: number;
   onChange: (field: CheckoutField, value: string) => void;
+  onBlur?: (field: CheckoutField) => void;
   onFulfilment: (mode: Fulfilment) => void;
 }
 
 /** Delivery or meet-up details: who, where, when and how they'd like to pay. Every message sits next to its field. */
-export default function CheckoutForm({ ids, form, errors, settings, now, subtotal, onChange, onFulfilment }: CheckoutFormProps) {
+export default function CheckoutForm({ ids, form, errors, settings, now, subtotal, onChange, onBlur, onFulfilment }: CheckoutFormProps) {
   const fid = (field: CheckoutField) => `${ids}-${field}`;
   const describedBy = (field: CheckoutField, hint?: boolean) =>
     [errors[field] ? `${fid(field)}-error` : null, hint ? `${fid(field)}-hint` : null].filter(Boolean).join(" ") || undefined;
@@ -60,15 +62,26 @@ export default function CheckoutForm({ ids, form, errors, settings, now, subtota
   return (
     <div className="checkout-fields">
       <Field label="Your name" htmlFor={fid("customer_name")}>
-        <input {...control("customer_name")} className="field-input" autoComplete="name" maxLength={80}
-          onChange={event => onChange("customer_name", event.target.value)} />
+        <input {...control("customer_name")} className="field-input" autoComplete="name" maxLength={80} required
+          placeholder="e.g. Ana Cruz"
+          onChange={event => onChange("customer_name", event.target.value)}
+          onBlur={() => onBlur?.("customer_name")} />
         {message("customer_name")}
       </Field>
 
       <Field label="Mobile number" htmlFor={fid("phone")}>
-        <input {...control("phone", true)} className="field-input" type="tel" inputMode="tel" autoComplete="tel"
-          maxLength={20} placeholder="0917 123 4567" onChange={event => onChange("phone", event.target.value)} />
-        <p id={`${fid("phone")}-hint`} className="field-hint">We'll text or call this number to confirm.</p>
+        <PhoneInput
+          id={fid("phone")}
+          name="phone"
+          value={form.phone}
+          aria-invalid={errors.phone ? true : undefined}
+          aria-describedby={describedBy("phone", true)}
+          onChange={value => onChange("phone", value)}
+          onBlur={() => onBlur?.("phone")}
+        />
+        <p id={`${fid("phone")}-hint`} className="field-hint">
+          Locked to +63 · 10 digits after +63 (same as 11-digit 09XX number). We'll text or call to confirm.
+        </p>
         {message("phone")}
       </Field>
 
@@ -219,9 +232,13 @@ export default function CheckoutForm({ ids, form, errors, settings, now, subtota
           )}
 
           <Field label="Address and landmark" htmlFor={fid("address")}>
-            <textarea {...control("address")} className="field-input" rows={2} maxLength={200} autoComplete="street-address"
+            <textarea {...control("address", form.address.length > 140)} className="field-input" rows={2} maxLength={200} autoComplete="street-address" required
               placeholder="House number, street, barangay, and a landmark"
-              onChange={event => onChange("address", event.target.value)} />
+              onChange={event => onChange("address", event.target.value)}
+              onBlur={() => onBlur?.("address")} />
+            {form.address.length > 140 && (
+              <p id={`${fid("address")}-hint`} className="field-hint num">{form.address.length}/200</p>
+            )}
             {message("address")}
           </Field>
 
@@ -270,9 +287,13 @@ export default function CheckoutForm({ ids, form, errors, settings, now, subtota
       )}
 
       <Field label="Note for us (optional)" htmlFor={fid("note")}>
-        <textarea {...control("note")} className="field-input" rows={2} maxLength={300}
+        <textarea {...control("note", form.note.length > 0)} className="field-input" rows={2} maxLength={300}
           placeholder="Gate code, a birthday message, anything we should know"
-          onChange={event => onChange("note", event.target.value)} />
+          onChange={event => onChange("note", event.target.value)}
+          onBlur={() => onBlur?.("note")} />
+        {form.note.length > 0 && (
+          <p id={`${fid("note")}-hint`} className="field-hint num">{form.note.length}/300</p>
+        )}
         {message("note")}
       </Field>
 

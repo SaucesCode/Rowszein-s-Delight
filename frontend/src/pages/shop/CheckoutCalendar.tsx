@@ -6,7 +6,15 @@ const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-const DAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_HEADERS = [
+  { short: "Sun", full: "Sunday" },
+  { short: "Mon", full: "Monday" },
+  { short: "Tue", full: "Tuesday" },
+  { short: "Wed", full: "Wednesday" },
+  { short: "Thu", full: "Thursday" },
+  { short: "Fri", full: "Friday" },
+  { short: "Sat", full: "Saturday" },
+];
 
 interface MonthKey {
   year: number;
@@ -116,6 +124,16 @@ export default function CheckoutCalendar({
     return grid;
   }, [viewMonth, allowedSet, disabled]);
 
+  const weeks = useMemo(() => {
+    const rows: (({ iso: string; day: number; enabled: boolean } | null)[])[] = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      const slice = cells.slice(i, i + 7);
+      while (slice.length < 7) slice.push(null);
+      rows.push(slice);
+    }
+    return rows;
+  }, [cells]);
+
   const buttonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const canPrev = !disabled && monthIndex(viewMonth) > monthIndex(minMonth);
   const canNext = !disabled && monthIndex(viewMonth) < monthIndex(maxMonth);
@@ -223,40 +241,53 @@ export default function CheckoutCalendar({
         </div>
       </div>
 
-      <div className="checkout-calendar-weekdays" aria-hidden="true">
-        {DAY_HEADERS.map(day => (
-          <span key={day}>{day}</span>
-        ))}
-      </div>
-
       <div className="checkout-calendar-grid" role="grid" aria-label={`${MONTH_NAMES[viewMonth.month]} ${viewMonth.year}`}>
-        {cells.map((cell, index) => {
-          if (!cell) return <span key={`blank-${index}`} className="checkout-calendar-blank" aria-hidden="true" />;
-          const selected = cell.iso === value;
-          const isToday = cell.iso === todayIso;
-          const isPrimary = cell.iso === primaryIso;
-          return (
-            <button
-              key={cell.iso}
-              ref={node => {
-                if (node) buttonRefs.current.set(cell.iso, node);
-                else buttonRefs.current.delete(cell.iso);
-              }}
-              id={isPrimary ? id : undefined}
-              type="button"
-              disabled={!cell.enabled}
-              aria-pressed={selected}
-              aria-invalid={isPrimary && invalid ? true : undefined}
-              aria-label={`${deliveryDayLabel(cell.iso)}${isToday ? ", today" : ""}${selected ? ", selected" : ""}`}
-              className={`checkout-calendar-day num${selected ? " is-selected" : ""}${isToday ? " is-today" : ""}`}
-              onClick={() => onChange(cell.iso)}
-              onKeyDown={event => handleKeyDown(event, cell.iso)}
-            >
-              <span>{cell.day}</span>
-              {isToday && <span className="checkout-calendar-dot" aria-hidden="true" />}
-            </button>
-          );
-        })}
+        <div className="checkout-calendar-weekdays" role="row">
+          {DAY_HEADERS.map(day => (
+            <span key={day.short} role="columnheader" aria-label={day.full}>
+              <span aria-hidden="true">{day.short}</span>
+            </span>
+          ))}
+        </div>
+
+        {weeks.map((week, weekIndex) => (
+          <div key={weekIndex} className="checkout-calendar-week" role="row">
+            {week.map((cell, cellIndex) => {
+              if (!cell) {
+                return (
+                  <div key={`blank-${weekIndex}-${cellIndex}`} role="gridcell" className="checkout-calendar-cell">
+                    <span className="checkout-calendar-blank" aria-hidden="true" />
+                  </div>
+                );
+              }
+              const selected = cell.iso === value;
+              const isToday = cell.iso === todayIso;
+              const isPrimary = cell.iso === primaryIso;
+              return (
+                <div key={cell.iso} role="gridcell" className="checkout-calendar-cell" aria-selected={selected}>
+                  <button
+                    ref={node => {
+                      if (node) buttonRefs.current.set(cell.iso, node);
+                      else buttonRefs.current.delete(cell.iso);
+                    }}
+                    id={isPrimary ? id : undefined}
+                    type="button"
+                    disabled={!cell.enabled}
+                    aria-pressed={selected}
+                    aria-invalid={isPrimary && invalid ? true : undefined}
+                    aria-label={`${deliveryDayLabel(cell.iso)}${isToday ? ", today" : ""}${selected ? ", selected" : ""}`}
+                    className={`checkout-calendar-day num${selected ? " is-selected" : ""}${isToday ? " is-today" : ""}`}
+                    onClick={() => onChange(cell.iso)}
+                    onKeyDown={event => handleKeyDown(event, cell.iso)}
+                  >
+                    <span>{cell.day}</span>
+                    {isToday && <span className="checkout-calendar-dot" aria-hidden="true" />}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
       {allowedDates.length === 0 && (

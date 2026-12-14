@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Copy, Download, MessageCircle } from "lucide-react";
+import { extractPhSubscriber, formatPhSubscriber, isValidPhMobile } from "@/lib/phone";
 import { formatPeso } from "@/pages/dashboard/report-format";
 import type { PlacedOrder } from "@/types/order.types";
 
@@ -31,6 +32,8 @@ export default function OrderSent({
   onDone,
   notice,
 }: OrderSentProps) {
+  const formattedPhone = isValidPhMobile(phone) ? `+63 ${formatPhSubscriber(extractPhSubscriber(phone))}` : phone;
+
   return (
     <div className="order-sent">
       <CheckCircle2 className="order-sent-icon" size={40} aria-hidden="true" />
@@ -38,7 +41,7 @@ export default function OrderSent({
       <p className="order-sent-number num">{order.number}</p>
       {notice && <p className="checkout-problems" role="alert">{notice}</p>}
       <p>
-        We'll confirm by text or call on <strong className="num">{phone}</strong>.{" "}
+        We'll confirm by text or call on <strong className="num">{formattedPhone}</strong>.{" "}
         {order.fulfilment_line} · {formatPeso(Number(order.total))}
         {order.delivery_fee === null ? " plus delivery." : "."}
       </p>

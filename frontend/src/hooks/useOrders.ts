@@ -11,13 +11,14 @@ export function usePlaceOrder() {
   return useMutation({ mutationFn: (payload: PlaceOrderPayload) => orderService.place(payload) });
 }
 
-/** The customer's status page; rechecks when they come back to the tab. */
+/** The customer's status page; rechecks on tab focus and gently polls while still waiting for confirmation. */
 export function useOrderStatus(token: string) {
   return useQuery({
     queryKey: ["order-status", token],
     queryFn: ({ signal }) => orderService.status(token, signal),
     retry: false,
     refetchOnWindowFocus: true,
+    refetchInterval: query => (query.state.data?.status === "waiting" ? 30_000 : false),
   });
 }
 
@@ -71,6 +72,9 @@ export function useConfirmOrder() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["orders"] });
       void queryClient.invalidateQueries({ queryKey: ["sales"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["ingredients"] });
+      void queryClient.invalidateQueries({ queryKey: ["partners"] });
     },
   });
 }

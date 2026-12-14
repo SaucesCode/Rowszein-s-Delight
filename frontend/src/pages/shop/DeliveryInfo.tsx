@@ -27,11 +27,17 @@ export default function DeliveryInfo({ settings, failed }: { settings?: PublicSh
         : "Message us to ask where we deliver."
     : `We deliver around ${listNames(DEFAULT_TOWNS)}.`;
 
+  const title = towns.length && places.length
+    ? "Delivery & meet-ups"
+    : places.length
+      ? "Meet-ups"
+      : "Delivery";
+
   return (
     <section id="delivery" className="delivery" aria-labelledby="delivery-title">
       <div className="how-head" data-reveal="">
         <Ornament className="shop-ornament" />
-        <h2 id="delivery-title" className="how-title">Delivery</h2>
+        <h2 id="delivery-title" className="how-title">{title}</h2>
         <p className="delivery-lede">{lede}</p>
       </div>
 

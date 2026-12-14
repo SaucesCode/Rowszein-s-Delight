@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import {
-  allowedDeliveryDates, allowedMeetupDates, checkoutErrors, deliveryDayLabel, displayPhone, lastOrder, meetupTimes, normalisePhone,
-  offerablePlaces, orderPayload, rememberLastOrder,
+  allowedDeliveryDates, allowedMeetupDates, checkoutErrors, checkoutFieldError, deliveryDayLabel, displayPhone, lastOrder, meetupTimes, normalisePhone,
+  offerablePlaces, orderPayload, PHONE_MESSAGE, rememberLastOrder,
 } from '../../frontend/src/lib/orderCheckout.ts';
+import {
+  extractPhSubscriber, formatPhSubscriber, isValidPhMobile, toLockedPhValue,
+} from '../../frontend/src/lib/phone.ts';
 
 const week = (closed = []) => Array.from({length: 7}, (_, weekday) =>
   ({weekday, is_open: !closed.includes(weekday), opens: closed.includes(weekday) ? null : '09:00', closes: closed.includes(weekday) ? null : '18:00'}));
@@ -56,18 +59,34 @@ tests.push(['stored numbers read the way people write them', () => {
   assert.equal(displayPhone('0917 123 4567'), '0917 123 4567');
   assert.equal(displayPhone(''), '');
 }]);
+tests.push(['locked +63 phone helpers strip non-digits, normalize 09/63 prefixes, and cap at 11-digit PH mobile length', () => {
+  assert.equal(extractPhSubscriber('0917 123 4567'), '9171234567');
+  assert.equal(extractPhSubscriber('09171234567899'), '9171234567');
+  assert.equal(extractPhSubscriber('+63 917-123-4567'), '9171234567');
+  assert.equal(extractPhSubscriber('abc917def1234567xyz'), '9171234567');
+  assert.equal(formatPhSubscriber('9171234567'), '917 123 4567');
+  assert.equal(toLockedPhValue('09171234567'), '+639171234567');
+  assert.equal(toLockedPhValue(''), '');
+  assert.equal(isValidPhMobile('09171234567'), true);
+  assert.equal(isValidPhMobile('+639171234567'), true);
+  assert.equal(isValidPhMobile('+63917123456'), false);
+  assert.equal(isValidPhMobile('+638171234567'), false);
+}]);
 tests.push(['the form explains each problem next to its field', () => {
   const form = {fulfilment: 'delivery', meetup_place: '', meetup_time: '', customer_name: '', phone: '123', town: '', address: '<b>', delivery_date: '2026-11-16', payment_method: '', note: 'x'.repeat(301)};
   const errors = checkoutErrors(form, settings({payment_methods: ['gcash']}), manila(16, 10));
   assert.deepEqual(errors, {
     customer_name: 'Enter your name.',
-    phone: 'Enter a mobile number like 0917 123 4567.',
+    phone: PHONE_MESSAGE,
     town: 'Pick your town.',
     address: 'Leave out the < and > characters.',
     delivery_date: 'Pick a delivery day.',
     payment_method: "Pick how you'd like to pay.",
     note: 'Keep the note under 300 characters.',
   });
+  assert.equal(checkoutFieldError('customer_name', {...form, customer_name: 'A'}, settings(), manila(16, 10)), 'Enter at least 2 characters for your name.');
+  assert.equal(checkoutFieldError('customer_name', {...form, customer_name: '1234'}, settings(), manila(16, 10)), 'Enter a valid name using letters.');
+  assert.equal(checkoutFieldError('address', {...form, address: '123'}, settings(), manila(16, 10)), 'Add a bit more detail — street, barangay, and a landmark.');
   const good = {fulfilment: 'delivery', meetup_place: '', meetup_time: '', customer_name: 'Ana Cruz', phone: '0917 123 4567', town: '1', address: '12 Rizal St', delivery_date: '2026-11-18', payment_method: '', note: ''};
   assert.deepEqual(checkoutErrors(good, settings(), manila(16, 10)), {});
 }]);
@@ -81,7 +100,7 @@ tests.push(['the order sends products and boxes, never prices', () => {
   const form = {fulfilment: 'delivery', meetup_place: '', meetup_time: '', customer_name: ' Ana Cruz ', phone: '0917 123 4567', town: '1', address: '12 Rizal St', delivery_date: '2026-11-18', payment_method: 'cod', note: ''};
   const payload = orderPayload(cart, boxes, [{id: 9, size: 6}], form, 'key-12345678');
   assert.deepEqual(payload, {
-    client_key: 'key-12345678', customer_name: 'Ana Cruz', phone: '0917 123 4567', address: '12 Rizal St', note: '',
+    client_key: 'key-12345678', customer_name: 'Ana Cruz', phone: '+639171234567', address: '12 Rizal St', note: '',
     town: 1, delivery_date: '2026-11-18', payment_method: 'cod', website: '', fulfilment: 'delivery', meetup_place: null, meetup_time: null,
     items: [{product: 3, quantity: 2}],
     boxes: [{box_size: 9, contents: [{product: 3, quantity: 3}, {product: 5, quantity: 3}]}, {assortment: 4}],

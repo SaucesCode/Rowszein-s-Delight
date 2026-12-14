@@ -1,16 +1,41 @@
 import { useId, useState, type CSSProperties } from "react";
 import { Mail, MessageCircle, Phone } from "lucide-react";
+import PhoneInput from "@/components/PhoneInput";
+import { PHONE_MESSAGE, normalisePhone } from "@/lib/orderCheckout";
 import { FacebookMark } from "./ShopIcons";
 import type { Contact } from "@/types/shopSettings.types";
 
 type Field = "name" | "phone" | "message";
 type Errors = Partial<Record<Field, string>>;
 
+const MARKUP = /[<>]/;
+const HAS_LETTER = /\p{L}/u;
+
+function validateField(key: Field, name: string, phone: string, message: string): string | undefined {
+  if (key === "name") {
+    const trimmed = name.trim();
+    if (!trimmed) return "Enter your name.";
+    if (MARKUP.test(trimmed)) return "Leave out the < and > characters.";
+    if (trimmed.length < 2) return "Enter at least 2 characters for your name.";
+    if (!HAS_LETTER.test(trimmed)) return "Enter a valid name using letters.";
+    return undefined;
+  }
+  if (key === "phone") {
+    return normalisePhone(phone) ? undefined : PHONE_MESSAGE;
+  }
+  const trimmed = message.trim();
+  if (!trimmed) return "Tell us what you'd like to ask or order.";
+  if (MARKUP.test(trimmed)) return "Leave out the < and > characters.";
+  if (trimmed.length < 5) return "Add a little more detail so we know how to help.";
+  return undefined;
+}
+
 function validate(name: string, phone: string, message: string): Errors {
   const errors: Errors = {};
-  if (!name.trim()) errors.name = "Enter your name.";
-  if (!/^[+0-9()\-\s]{7,20}$/.test(phone.trim())) errors.phone = "Enter a phone number we can reach, like 0917 123 4567.";
-  if (!message.trim()) errors.message = "Tell us what you'd like to ask or order.";
+  for (const key of ["name", "phone", "message"] as Field[]) {
+    const err = validateField(key, name, phone, message);
+    if (err) errors[key] = err;
+  }
   return errors;
 }
 
@@ -23,7 +48,7 @@ export default function ContactSection({ contact }: { contact: Contact }) {
   const [errors, setErrors] = useState<Errors>({});
   const [note, setNote] = useState<string | null>(null);
 
-  const body = () => `Hi Rowszein's Delight!\n\nName: ${name.trim()}\nPhone: ${phone.trim()}\n\n${message.trim()}`;
+  const body = () => `Hi Rowszein's Delight!\n\nName: ${name.trim()}\nPhone: ${normalisePhone(phone) ?? phone.trim()}\n\n${message.trim()}`;
 
   const check = () => {
     const found = validate(name, phone, message);
@@ -58,8 +83,16 @@ export default function ContactSection({ contact }: { contact: Contact }) {
     "aria-describedby": errors[key] ? `${ids}-${key}-error` : undefined,
   });
 
-  const clearError = (key: Field) => {
-    if (errors[key]) setErrors(current => ({ ...current, [key]: undefined }));
+  const onFieldBlur = (key: Field) => {
+    const err = validateField(key, name, phone, message);
+    setErrors(current => (current[key] === err ? current : { ...current, [key]: err }));
+  };
+
+  const recheckIfErrored = (key: Field, nextName: string, nextPhone: string, nextMessage: string) => {
+    if (errors[key]) {
+      const err = validateField(key, nextName, nextPhone, nextMessage);
+      setErrors(current => ({ ...current, [key]: err }));
+    }
   };
 
   return (
@@ -119,28 +152,30 @@ export default function ContactSection({ contact }: { contact: Contact }) {
               className="field-input"
               autoComplete="name"
               maxLength={100}
+              required
+              placeholder="e.g. Ana Cruz"
               value={name}
               onChange={event => {
-                setName(event.target.value);
-                clearError("name");
+                const next = event.target.value;
+                setName(next);
+                recheckIfErrored("name", next, phone, message);
               }}
+              onBlur={() => onFieldBlur("name")}
             />
             {errors.name && <p id={`${ids}-name-error`} className="field-error">{errors.name}</p>}
           </div>
           <div>
-            <label htmlFor={`${ids}-phone`} className="field-label">Phone number</label>
-            <input
-              {...field("phone")}
-              className="field-input"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              maxLength={20}
+            <label htmlFor={`${ids}-phone`} className="field-label">Mobile number</label>
+            <PhoneInput
+              id={`${ids}-phone`}
               value={phone}
-              onChange={event => {
-                setPhone(event.target.value);
-                clearError("phone");
+              aria-invalid={errors.phone ? true : undefined}
+              aria-describedby={errors.phone ? `${ids}-phone-error` : undefined}
+              onChange={next => {
+                setPhone(next);
+                recheckIfErrored("phone", name, next, message);
               }}
+              onBlur={() => onFieldBlur("phone")}
             />
             {errors.phone && <p id={`${ids}-phone-error`} className="field-error">{errors.phone}</p>}
           </div>
@@ -152,13 +187,19 @@ export default function ContactSection({ contact }: { contact: Contact }) {
             className="field-input"
             rows={4}
             maxLength={1000}
+            required
             value={message}
             placeholder="For example: two dozen for a birthday on Saturday afternoon."
             onChange={event => {
-              setMessage(event.target.value);
-              clearError("message");
+              const next = event.target.value;
+              setMessage(next);
+              recheckIfErrored("message", name, phone, next);
             }}
+            onBlur={() => onFieldBlur("message")}
           />
+          {message.length > 0 && !errors.message && (
+            <p className="field-hint num">{message.length}/1000</p>
+          )}
           {errors.message && <p id={`${ids}-message-error`} className="field-error">{errors.message}</p>}
         </div>
         <div className="shop-contact-actions">

@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import RecordLoadError from "@/components/RecordLoadError";
 import { useConfirmOrder, useDeclineOrder, useOrder } from "@/hooks/useOrders";
-import { displayPhone } from "@/lib/orderCheckout";
+import { deliveryDayLabel, displayPhone } from "@/lib/orderCheckout";
 import { validRecordId } from "@/lib/managementQueryKeys";
 import { formatPeso } from "@/pages/dashboard/report-format";
 import type { OwnerOrder } from "@/types/order.types";
@@ -48,6 +48,13 @@ function OrderDetail({ order }: { order: OwnerOrder }) {
   const focusHeading = () => requestAnimationFrame(() => headingRef.current?.focus());
   const waiting = order.status === "waiting";
   const dialPhone = order.phone.replace(/[^+0-9]/g, "");
+  const firstName = (order.customer_name || "").trim().split(/\s+/)[0] || "there";
+  const totalLabel = `${formatPeso(Number(order.total))}${order.delivery_fee === null && order.fulfilment !== "meetup" ? " + delivery" : ""}`;
+  const smsBody = order.status === "confirmed"
+    ? `Hi ${firstName}! Your Rowszein's Delight order ${order.number} (${order.fulfilment_line}, ${totalLabel}) is confirmed. Thank you!`
+    : order.status === "waiting"
+      ? `Hi ${firstName}! We got your Rowszein's Delight order ${order.number} (${order.fulfilment_line}, ${totalLabel}). Confirming your order — thank you!`
+      : `Hi ${firstName}! Regarding your Rowszein's Delight order ${order.number}: `;
 
   const doConfirm = () =>
     confirm.mutate(order.id, {
@@ -96,7 +103,7 @@ function OrderDetail({ order }: { order: OwnerOrder }) {
             <>
               <div className="orders-contact">
                 <a className="btn-secondary" href={`tel:${dialPhone}`}><Phone size={18} aria-hidden="true" /> Call <span className="num">{displayPhone(order.phone)}</span></a>
-                <a className="btn-secondary" href={`sms:${dialPhone}`}><MessageSquare size={18} aria-hidden="true" /> Text</a>
+                <a className="btn-secondary" href={`sms:${dialPhone}?body=${encodeURIComponent(smsBody)}`}><MessageSquare size={18} aria-hidden="true" /> Text</a>
               </div>
               <dl className="orders-facts">
                 {order.fulfilment === "meetup" ? (
@@ -150,19 +157,26 @@ function OrderDetail({ order }: { order: OwnerOrder }) {
       {order.owner_message && <p className="orders-message"><strong>Your message to them:</strong> {order.owner_message}</p>}
       {order.sale && (
         <p className="orders-muted">
-          Recorded in the <Link to="/sales">Sales register</Link>{order.sale.status === "cancelled" ? ", then cancelled there" : ""}.
+          Recorded in the{" "}
+          <Link to={`/sales?date=${order.delivery_date}`}>Sales register ({deliveryDayLabel(order.delivery_date)})</Link>
+          {order.sale.status === "cancelled" ? ", then cancelled there" : ""}.
         </p>
       )}
 
       {waiting && (
-        <div className="orders-actions">
-          <button type="button" className="btn-primary" onClick={doConfirm} disabled={confirm.isPending || decline.isPending} aria-busy={confirm.isPending}>
-            {confirm.isPending ? "Confirming…" : "Confirm and record the sale"}
-          </button>
-          <button type="button" className="btn-secondary" onClick={() => { setMessageError(null); setDeclining(true); }} disabled={confirm.isPending}>
-            Decline
-          </button>
-        </div>
+        <>
+          <p className="orders-muted">
+            Confirming records this order as a sale for <strong>{deliveryDayLabel(order.delivery_date)}</strong> and updates Sales register, Analytics, and Pantry stock.
+          </p>
+          <div className="orders-actions">
+            <button type="button" className="btn-primary" onClick={doConfirm} disabled={confirm.isPending || decline.isPending} aria-busy={confirm.isPending}>
+              {confirm.isPending ? "Confirming…" : "Confirm and record the sale"}
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => { setMessageError(null); setDeclining(true); }} disabled={confirm.isPending}>
+              Decline
+            </button>
+          </div>
+        </>
       )}
 
       <ConfirmDialog

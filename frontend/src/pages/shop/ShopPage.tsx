@@ -64,6 +64,10 @@ export default function ShopPage() {
   useScrollReveal(pageRef);
 
   useEffect(() => {
+    document.title = "Rowszein's Delight — Freshly Made Donuts";
+  }, []);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => setSearch(query.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [query]);
@@ -95,7 +99,7 @@ export default function ShopPage() {
 
   const sizes = shopBoxes.data?.sizes ?? [];
   const readyMade = shopBoxes.data?.assortments ?? [];
-  const { addItem, items, totalItems } = cart;
+  const { addItem, decrementItem, items, totalItems } = cart;
   const { filling, boxes, toggleInBox, startBox: openBox } = boxOrder;
   const total = cart.totalAmount + boxOrder.boxesTotal;
   const hasOrder = totalItems > 0 || boxes.length > 0;
@@ -133,6 +137,14 @@ export default function ShopPage() {
       setAnnouncement(`${product.name} added to your order.`);
     },
     [filling, toggleInBox, addItem, flyToFillingBox, flyToOrder],
+  );
+
+  const removeSingle = useCallback(
+    (product: Product) => {
+      decrementItem(product.id);
+      setAnnouncement(`Removed one ${product.name} from your order.`);
+    },
+    [decrementItem],
   );
 
   const startBox = (size: BoxSize) => {
@@ -301,7 +313,17 @@ export default function ShopPage() {
               </div>
             )}
 
-            {products.length > 0 && <PastryCase shelves={shelves} filling={!!filling} picked={filling?.flavours.map(flavour => flavour.product_id)} maxFlavors={filling?.maxFlavors} quantityOf={quantityOf} onAdd={add} />}
+            {products.length > 0 && (
+              <PastryCase
+                shelves={shelves}
+                filling={!!filling}
+                picked={filling?.flavours.map(flavour => flavour.product_id)}
+                maxFlavors={filling?.maxFlavors}
+                quantityOf={quantityOf}
+                onAdd={add}
+                onRemove={removeSingle}
+              />
+            )}
 
             {catalog.hasNextPage && (
               <div className="case-more">
@@ -320,7 +342,10 @@ export default function ShopPage() {
           <div className="case-base" aria-hidden="true" />
         </div>
 
-        <HowToOrder />
+        <HowToOrder
+          hasDelivery={(settings?.towns.length ?? 1) > 0}
+          hasMeetup={(settings?.meetup_places.length ?? 0) > 0}
+        />
         <DeliveryInfo settings={settings} failed={shopSettings.isError} />
         <ContactSection contact={contact} />
       </main>

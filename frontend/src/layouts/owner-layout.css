@@ -309,9 +309,9 @@
   .shell-menu-button span { display: none; }
 }
 
-/* The waiting count on the sidebar's Orders item. */
-.shell-nav-badge {
-  margin-left: auto;
+/* The waiting count on the sidebar's Orders item and the mobile Menu button. */
+.shell-nav-badge,
+.shell-menu-badge {
   min-width: 22px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
@@ -320,3 +320,4 @@
   font: 600 var(--text-caption) / 22px var(--font-sans);
   text-align: center;
 }
+.shell-nav-badge { margin-left: auto; }

@@ -7,7 +7,9 @@ import { flavorOf } from "@/lib/flavor";
 import {
   allowedMeetupDates,
   checkoutErrors,
+  checkoutFieldError,
   meetupTimes,
+  normalisePhone,
   offerablePlaces,
   orderPayload,
   rememberLastOrder,
@@ -182,8 +184,25 @@ export default function OrderSheet(props: OrderSheetProps) {
     onClose();
   };
 
+  const applySingleOptionDefaults = (draft: Form, currentSettings?: PublicShopSettings): Form => {
+    if (!currentSettings) return draft;
+    const next = { ...draft };
+    const places = offerablePlaces(currentSettings, new Date());
+    if (next.fulfilment === "meetup" && places.length === 1 && !next.meetup_place) {
+      next.meetup_place = String(places[0].id);
+    }
+    if (next.fulfilment === "delivery" && currentSettings.towns.length === 1 && !next.town) {
+      next.town = String(currentSettings.towns[0].id);
+    }
+    if (currentSettings.payment_methods.length === 1 && !next.payment_method) {
+      next.payment_method = currentSettings.payment_methods[0];
+    }
+    return next;
+  };
+
   const change = (field: CheckoutField, value: string) => {
     const now = new Date();
+    let updated: Form | null = null;
     setForm(current => {
       const next = { ...current, [field]: value };
       if (settings && current.fulfilment === "meetup") {
@@ -195,13 +214,25 @@ export default function OrderSheet(props: OrderSheetProps) {
           if (!place || !next.delivery_date || !meetupTimes(place, next.delivery_date, now).includes(next.meetup_time)) next.meetup_time = "";
         }
       }
+      updated = next;
       return next;
     });
-    if (errors[field]) setErrors(current => ({ ...current, [field]: undefined }));
+    if (errors[field]) {
+      setErrors(current => ({
+        ...current,
+        [field]: settings && updated ? checkoutFieldError(field, updated, settings, now) : undefined,
+      }));
+    }
+  };
+
+  const handleBlur = (field: CheckoutField) => {
+    if (!settings) return;
+    const err = checkoutFieldError(field, form, settings, new Date());
+    setErrors(current => (current[field] === err ? current : { ...current, [field]: err }));
   };
 
   const changeFulfilment = (mode: Fulfilment) => {
-    setForm(current => ({ ...current, fulfilment: mode }));
+    setForm(current => applySingleOptionDefaults({ ...current, fulfilment: mode }, settings));
     setErrors(current => {
       const next = { ...current, delivery_date: undefined };
       if (mode === "meetup") {
@@ -236,7 +267,8 @@ export default function OrderSheet(props: OrderSheetProps) {
     const snapshot = { singles: cart.items, boxes: boxes.boxes };
     place.mutate(orderPayload(cart.items, boxes.boxes, sizes, form, clientKey), {
       onSuccess: order => {
-        setSent({ order, phone: form.phone.trim(), name: form.customer_name.trim(), ...snapshot });
+        const normalised = normalisePhone(form.phone) ?? form.phone.trim();
+        setSent({ order, phone: normalised, name: form.customer_name.trim(), ...snapshot });
         rememberLastOrder({ number: order.number, token: order.token });
         cart.clearCart();
         boxes.clearBoxes();
@@ -340,6 +372,7 @@ export default function OrderSheet(props: OrderSheetProps) {
                 now={now}
                 subtotal={total}
                 onChange={change}
+                onBlur={handleBlur}
                 onFulfilment={changeFulfilment}
               />
             </form>
@@ -428,17 +461,22 @@ export default function OrderSheet(props: OrderSheetProps) {
                 className="btn-primary"
                 onClick={() => {
                   setNote(null);
-                  if (!hasDelivery && hasMeetup && form.fulfilment !== "meetup") {
-                    changeFulfilment("meetup");
-                  } else if (hasDelivery && !hasMeetup && form.fulfilment !== "delivery") {
-                    changeFulfilment("delivery");
-                  }
+                  const nextMode: Fulfilment = !hasDelivery && hasMeetup
+                    ? "meetup"
+                    : hasDelivery && !hasMeetup
+                      ? "delivery"
+                      : form.fulfilment;
+                  setForm(current => applySingleOptionDefaults({ ...current, fulfilment: nextMode }, settings));
                   setView("details");
                 }}
                 disabled={!!continueBlocked}
                 aria-describedby={continueBlocked ? `${ids}-blocked` : undefined}
               >
-                Continue to delivery details
+                {hasDelivery && hasMeetup
+                  ? "Continue to order details"
+                  : hasMeetup
+                    ? "Continue to meet-up details"
+                    : "Continue to delivery details"}
               </button>
               <button type="button" className="btn-secondary" onClick={openMessenger}>
                 <MessageCircle size={18} aria-hidden="true" />

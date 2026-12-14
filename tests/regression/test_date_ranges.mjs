@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  customDateRange, dateRangeError, formatDayLabel, getDateRange, getLastMonthRange, manilaDate, reportRangeError,
+  customDateRange, dateRangeError, formatDayLabel, getCalendarDateRange, getDateRange, getLastMonthRange, getUpcomingRange, manilaDate, reportRangeError,
 } from "../../frontend/src/lib/dateRanges.ts";
 
 for (const [period, instant, from, to] of [
@@ -56,4 +56,15 @@ test("history labels use the same Manila calendar even across year and leap-day 
 test("last month covers the whole previous Manila calendar month", () => {
   assert.deepEqual(getLastMonthRange(new Date("2024-03-15T03:00:00Z")), { date_from: "2024-02-01", date_to: "2024-02-29" });
   assert.deepEqual(getLastMonthRange(new Date("2025-01-01T16:30:00Z")), { date_from: "2024-12-01", date_to: "2024-12-31" });
+});
+
+test("calendar date ranges include full current week/month/year so confirmed pre-orders appear", () => {
+  const mon = new Date("2026-12-14T04:00:00Z"); // Mon Dec 14, 2026 Manila
+  assert.deepEqual(getCalendarDateRange("today", mon), { date_from: "2026-12-14", date_to: "2026-12-14" });
+  assert.deepEqual(getCalendarDateRange("this_week", mon), { date_from: "2026-12-14", date_to: "2026-12-20" });
+  assert.deepEqual(getCalendarDateRange("this_month", mon), { date_from: "2026-12-01", date_to: "2026-12-31" });
+  assert.deepEqual(getCalendarDateRange("this_quarter", mon), { date_from: "2026-10-01", date_to: "2026-12-31" });
+  assert.deepEqual(getCalendarDateRange("this_year", mon), { date_from: "2026-01-01", date_to: "2026-12-31" });
+  assert.deepEqual(getUpcomingRange(mon, 35), { date_from: "2026-12-14", date_to: "2027-01-18" });
+  assert.equal(formatDayLabel("2026-12-15", "2026-12-14"), "Tomorrow");
 });

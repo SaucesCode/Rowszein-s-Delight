@@ -326,7 +326,29 @@
   .shop { --plate: 100px; --plate-art: 82px; }
 }
 
-.case-item { display: grid; align-content: start; min-width: 0; }
+.case-item { position: relative; display: grid; align-content: start; min-width: 0; }
+
+.case-minus {
+  position: absolute;
+  top: 2px;
+  left: calc(50% - var(--plate) / 2);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 2px 6px rgb(59 31 43 / 0.14);
+  cursor: pointer;
+  transition: background-color var(--duration-micro) var(--ease-out-soft), border-color var(--duration-micro) var(--ease-out-soft), transform var(--duration-micro) var(--ease-out-soft);
+}
+.case-minus:hover { background: var(--color-tint); border-color: var(--color-accent); color: var(--color-accent-pressed); }
+.case-minus:active { transform: scale(0.92); }
+.case-minus:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* Empty glass that finishes a short last row. */
 .case-item.is-empty { padding-top: calc(var(--plate) - 14px); }
@@ -473,7 +495,7 @@
   line-height: 1.4;
   text-align: center;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 /* Phones: the cards take the full width of each spot so names fit in two lines. */
@@ -715,7 +737,17 @@ html:has(.box-sheet[open]) { overflow: hidden; }
 
 @media (max-width: 479px) {
   .box-line { grid-template-columns: 48px minmax(0, 1fr) auto; }
-  .box-line-total { display: none; }
+  .box-line .box-line-total { display: none; }
+  .order-box { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .order-box .box-art { grid-row: 1 / span 2; }
+  .order-box .box-line-total {
+    grid-column: 2;
+    min-width: 0;
+    text-align: left;
+    color: var(--color-gilt-ink);
+    font-size: var(--text-label);
+  }
+  .order-box .icon-button { grid-row: 1 / span 2; grid-column: 3; }
 }
 
 .box-empty-button { margin-top: var(--space-3); }

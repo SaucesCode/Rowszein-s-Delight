@@ -11,7 +11,7 @@ export type CheckoutField =
 /** Every field is a string as the inputs hold it; `fulfilment` is "delivery" or "meetup". */
 export type CheckoutForm = Record<CheckoutField, string> & { fulfilment: "delivery" | "meetup" };
 
-export const PHONE_MESSAGE = "Enter a mobile number like 0917 123 4567.";
+export const PHONE_MESSAGE = "Enter a valid 11-digit PH mobile number (e.g. +63 917 123 4567).";
 const MAX_DAYS_AHEAD = 30;
 const LAST_ORDER_KEY = "rowszein-last-order";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -128,13 +128,16 @@ export function displayPhone(stored: string): string {
 }
 
 const MARKUP = /[<>]/;
+const HAS_LETTER = /\p{L}/u;
 
 export function checkoutErrors(form: CheckoutForm, settings: PublicShopSettings, now: Date): Partial<Record<CheckoutField, string>> {
   const errors: Partial<Record<CheckoutField, string>> = {};
   const name = form.customer_name.trim();
   if (!name) errors.customer_name = "Enter your name.";
-  else if (name.length > 80) errors.customer_name = "Keep your name under 80 characters.";
   else if (MARKUP.test(name)) errors.customer_name = "Leave out the < and > characters.";
+  else if (name.length < 2) errors.customer_name = "Enter at least 2 characters for your name.";
+  else if (!HAS_LETTER.test(name)) errors.customer_name = "Enter a valid name using letters.";
+  else if (name.length > 80) errors.customer_name = "Keep your name under 80 characters.";
   if (!normalisePhone(form.phone)) errors.phone = PHONE_MESSAGE;
   if (form.fulfilment === "meetup") {
     const place = offerablePlaces(settings, now).find(option => String(option.id) === form.meetup_place);
@@ -147,8 +150,9 @@ export function checkoutErrors(form: CheckoutForm, settings: PublicShopSettings,
     if (!form.town) errors.town = "Pick your town.";
     const address = form.address.trim();
     if (!address) errors.address = "Enter your street address and a landmark.";
-    else if (address.length > 200) errors.address = "Keep the address under 200 characters.";
     else if (MARKUP.test(address)) errors.address = "Leave out the < and > characters.";
+    else if (address.length < 5) errors.address = "Add a bit more detail — street, barangay, and a landmark.";
+    else if (address.length > 200) errors.address = "Keep the address under 200 characters.";
     if (!allowedDeliveryDates(settings, now, MAX_DAYS_AHEAD + 1).includes(form.delivery_date)) {
       errors.delivery_date = "Pick a delivery day.";
     }
@@ -161,13 +165,23 @@ export function checkoutErrors(form: CheckoutForm, settings: PublicShopSettings,
   return errors;
 }
 
+/** Validate a single checkout field (used for live on-blur validation). */
+export function checkoutFieldError(
+  field: CheckoutField,
+  form: CheckoutForm,
+  settings: PublicShopSettings,
+  now: Date,
+): string | undefined {
+  return checkoutErrors(form, settings, now)[field];
+}
+
 /** What the server needs: products, boxes and quantities. It prices everything itself. */
 export function orderPayload(cart: CartItem[], boxes: BoxLine[], sizes: { id: number; size: number }[], form: CheckoutForm, clientKey: string) {
   const meetup = form.fulfilment === "meetup";
   return {
     client_key: clientKey,
     customer_name: form.customer_name.trim(),
-    phone: form.phone.trim(),
+    phone: normalisePhone(form.phone) ?? form.phone.trim(),
     address: meetup ? "" : form.address.trim(),
     note: form.note.trim(),
     town: meetup ? null : Number(form.town),

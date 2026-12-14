@@ -2,7 +2,7 @@ import { lazy, Suspense, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { useDashboard, useProductMargins } from "@/hooks/useDashboard";
-import { customDateRange, formatBusinessDate, getDateRange, manilaDate, reportRangeError, type DashboardPeriod } from "@/lib/dateRanges";
+import { customDateRange, formatBusinessDate, getCalendarDateRange, reportRangeError, type DashboardPeriod } from "@/lib/dateRanges";
 import type { ChartMonth, DashboardReport } from "@/services/dashboard.service";
 import { formatPeso, formatUnits } from "./dashboard/report-format";
 import "./dashboard/dashboard.css";
@@ -173,8 +173,7 @@ export default function DashboardPage() {
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const now = new Date();
-  const today = manilaDate(now);
-  const filters = period === "custom" ? customDateRange(customFrom, customTo) : getDateRange(period, now);
+  const filters = period === "custom" ? customDateRange(customFrom, customTo) : getCalendarDateRange(period, now);
   const rangeError = reportRangeError(filters, now);
   const { data, isPending, isError, refetch } = useDashboard(filters, !rangeError);
   const phrase = PERIODS.find(option => option.value === period)?.phrase ?? "";
@@ -205,11 +204,11 @@ export default function DashboardPage() {
         <div className="date-range">
           <div>
             <label htmlFor={`${ids}-from`} className="field-label">From</label>
-            <input id={`${ids}-from`} type="date" className="field-input" value={customFrom} max={today} onChange={event => setCustomFrom(event.target.value)} />
+            <input id={`${ids}-from`} type="date" className="field-input" value={customFrom} onChange={event => setCustomFrom(event.target.value)} />
           </div>
           <div>
             <label htmlFor={`${ids}-to`} className="field-label">To</label>
-            <input id={`${ids}-to`} type="date" className="field-input" value={customTo} max={today} onChange={event => setCustomTo(event.target.value)} />
+            <input id={`${ids}-to`} type="date" className="field-input" value={customTo} onChange={event => setCustomTo(event.target.value)} />
           </div>
           {rangeError && <p className="field-error date-range-error" role="alert">{rangeError}</p>}
         </div>

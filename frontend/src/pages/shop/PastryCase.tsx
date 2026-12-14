@@ -1,4 +1,5 @@
 import { memo, useId, useRef, type CSSProperties } from "react";
+import { Minus } from "lucide-react";
 import TreatArt from "./treats/TreatArt";
 import { flavorOf } from "@/lib/flavor";
 import { formatPeso } from "@/pages/dashboard/report-format";
@@ -20,10 +21,11 @@ interface CaseItemProps {
   maxFlavors: number;
   order: number;
   onAdd: (product: Product, art: HTMLElement) => void;
+  onRemove?: (product: Product) => void;
 }
 
 /** One donut on a plate, with its price tag hanging below the glass. Tapping adds it to the box. */
-const CaseItem = memo(function CaseItem({ product, filling, inBox, picked, atLimit, maxFlavors, order, onAdd }: CaseItemProps) {
+const CaseItem = memo(function CaseItem({ product, filling, inBox, picked, atLimit, maxFlavors, order, onAdd, onRemove }: CaseItemProps) {
   const descriptionId = useId();
   const flavor = flavorOf(product.name, product.category?.name);
   const extra = Number(product.box_extra ?? 0);
@@ -74,8 +76,18 @@ const CaseItem = memo(function CaseItem({ product, filling, inBox, picked, atLim
           {filling && picked && <span className="case-extra">In your box</span>}
         </span>
       </button>
+      {!filling && inBox > 0 && onRemove && (
+        <button
+          type="button"
+          className="case-minus"
+          aria-label={`Remove one ${product.name}`}
+          onClick={() => onRemove(product)}
+        >
+          <Minus size={15} strokeWidth={2.5} aria-hidden="true" />
+        </button>
+      )}
       {product.description && (
-        <p id={descriptionId} className="case-description">{product.description}</p>
+        <p id={descriptionId} className="case-description" title={product.description}>{product.description}</p>
       )}
     </li>
   );
@@ -89,9 +101,10 @@ interface PastryCaseProps {
   maxFlavors?: number;
   quantityOf: (productId: number) => number;
   onAdd: (product: Product, art: HTMLElement) => void;
+  onRemove?: (product: Product) => void;
 }
 
-export default function PastryCase({ shelves, filling, picked = [], maxFlavors = 0, quantityOf, onAdd }: PastryCaseProps) {
+export default function PastryCase({ shelves, filling, picked = [], maxFlavors = 0, quantityOf, onAdd, onRemove }: PastryCaseProps) {
   const ref = useRef<HTMLDivElement>(null);
   const columns = useShelfColumns(ref);
   let order = 0;
@@ -113,6 +126,7 @@ export default function PastryCase({ shelves, filling, picked = [], maxFlavors =
                 maxFlavors={maxFlavors}
                 order={order++}
                 onAdd={onAdd}
+                onRemove={onRemove}
               />
             ))}
             {Array.from({ length: (columns - (shelf.items.length % columns)) % columns }, (_, index) => (

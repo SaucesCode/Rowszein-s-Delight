@@ -42,15 +42,28 @@ function StockRoute() {
   return can(user, "stock.manage") ? <IngredientsPage /> : <OperationalStockPage />;
 }
 
+function PublicLoading() {
+  return (
+    <div className="min-h-dvh bg-[var(--color-canvas)] px-4 py-12" role="status">
+      <div className="mx-auto grid max-w-2xl gap-4">
+        <span className="skeleton block h-9 w-56" aria-hidden="true" />
+        <span className="skeleton block h-4 w-72 max-w-full" aria-hidden="true" />
+        <span className="skeleton mt-4 block h-48 w-full" aria-hidden="true" />
+        <span className="sr-only">Loading Rowszein's Delight</span>
+      </div>
+    </div>
+  );
+}
+
 const router = createBrowserRouter([
   // ── Public — shop landing page, no auth required ──
   {
     path: "/",
-    element: <Suspense fallback={null}><ShopPage /></Suspense>,
+    element: <Suspense fallback={<PublicLoading />}><ShopPage /></Suspense>,
   },
   {
     path: "/order/:token",
-    element: <Suspense fallback={null}><OrderStatusPage /></Suspense>,
+    element: <Suspense fallback={<PublicLoading />}><OrderStatusPage /></Suspense>,
   },
 
 

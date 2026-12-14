@@ -64,6 +64,49 @@ export function getDateRange(period: Preset, now = new Date()): Required<DateRan
   return { date_from: calendarString(from), date_to: today };
 }
 
+/**
+ * Full calendar period bounds (including future days within the current week/month/quarter/year),
+ * so confirmed pre-orders dated on an upcoming delivery or meet-up day show up immediately.
+ */
+export function getCalendarDateRange(period: Preset, now = new Date()): Required<DateRange> {
+  const today = manilaDate(now);
+  const from = calendarDay(today);
+  const to = calendarDay(today);
+  switch (period) {
+    case "today":
+      break;
+    case "this_week": {
+      const mondayOffset = (from.getUTCDay() + 6) % 7;
+      from.setUTCDate(from.getUTCDate() - mondayOffset);
+      to.setUTCDate(from.getUTCDate() + 6);
+      break;
+    }
+    case "this_month":
+      from.setUTCDate(1);
+      to.setUTCMonth(to.getUTCMonth() + 1, 0);
+      break;
+    case "this_quarter": {
+      const startMonth = Math.floor(from.getUTCMonth() / 3) * 3;
+      from.setUTCMonth(startMonth, 1);
+      to.setUTCMonth(startMonth + 3, 0);
+      break;
+    }
+    case "this_year":
+      from.setUTCMonth(0, 1);
+      to.setUTCMonth(11, 31);
+      break;
+  }
+  return { date_from: calendarString(from), date_to: calendarString(to) };
+}
+
+/** Today through the upcoming pre-order window (default 35 days ahead). */
+export function getUpcomingRange(now = new Date(), daysAhead = 35): Required<DateRange> {
+  const today = manilaDate(now);
+  const to = calendarDay(today);
+  to.setUTCDate(to.getUTCDate() + daysAhead);
+  return { date_from: today, date_to: calendarString(to) };
+}
+
 /** The whole previous calendar month in Manila, e.g. for paying partners monthly. */
 export function getLastMonthRange(now = new Date()): Required<DateRange> {
   const end = calendarDay(manilaDate(now));
@@ -97,6 +140,9 @@ export function formatDayLabel(value: string, today = manilaDate()): string {
   const yesterday = calendarDay(today);
   yesterday.setUTCDate(yesterday.getUTCDate() - 1);
   if (value === calendarString(yesterday)) return "Yesterday";
+  const tomorrow = calendarDay(today);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  if (value === calendarString(tomorrow)) return "Tomorrow";
   return labelFormatter.format(calendarDay(value));
 }
 

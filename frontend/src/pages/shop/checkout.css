@@ -112,8 +112,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -125,20 +125,26 @@
 .checkout-calendar-nav-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .checkout-calendar-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
+.checkout-calendar-grid {
+  display: grid;
+  gap: 4px;
+}
 .checkout-calendar-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
+  margin-bottom: 2px;
   text-align: center;
   font-size: var(--text-caption);
   font-weight: 500;
   color: var(--color-ink-muted);
 }
-.checkout-calendar-grid {
+.checkout-calendar-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
+.checkout-calendar-cell { display: grid; }
 .checkout-calendar-blank { min-height: 40px; }
 .checkout-calendar-day {
   position: relative;
@@ -291,7 +297,44 @@
   box-shadow: var(--shadow-card);
 }
 .order-status-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.order-status-number-row { display: inline-flex; align-items: center; gap: var(--space-2); }
 .order-status-number { font-size: var(--text-title); font-weight: 600; letter-spacing: 0.04em; }
+.order-number-copy,
+.order-refresh-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--space-2); font-size: var(--text-caption); }
+.order-refresh-row { display: flex; }
+.spin-icon { animation: spin 0.9s linear infinite; }
+
+.order-progress {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  list-style: none;
+  border-radius: var(--radius-control);
+  background: var(--color-canvas);
+}
+.order-progress-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+.order-progress-step.is-done { color: var(--color-good); font-weight: 600; }
+.order-progress-step.is-current { color: var(--color-accent-pressed); font-weight: 600; }
+.order-progress-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.order-progress-step.is-done .order-progress-dot { background: var(--color-good); color: var(--color-surface); }
+.order-progress-step.is-current .order-progress-dot { background: var(--color-tint-strong); color: var(--color-accent-pressed); }
 .order-status-card h1 { font-family: var(--font-display); font-size: var(--text-heading); font-weight: 500; font-variation-settings: var(--salon); }
 .order-status-card p { margin: 0; }
 .order-status-lines { display: grid; margin: 0; padding: 0; list-style: none; }
